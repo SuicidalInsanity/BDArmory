@@ -1,6 +1,6 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
-using UniLinq;
+using System.Linq;
 using UnityEngine;
 
 using BDArmory.Control;
@@ -10,7 +10,7 @@ using BDArmory.Weapons.Missiles;
 
 namespace BDArmory.WeaponMounts
 {
-    public class BDRotaryRail : PartModule
+    public class BDRotaryRail : BDAPartModule
     {
         [KSPField] public float maxLength;
 

@@ -1,19 +1,17 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
-using System.Reflection;
 using KSP.UI.Screens;
 using UnityEngine;
 
-using BDArmory.WeaponMounts;
 using BDArmory.Settings;
 using System.Text;
 using BDArmory.Utils;
+using BDArmory.Extensions;
 
 namespace BDArmory.Weapons.Missiles
 {
-    public class ModuleMissileRearm : PartModule, IPartMassModifier, IPartCostModifier
+    public class ModuleMissileRearm : BDAPartModule, IPartMassModifier, IPartCostModifier
     {
         public float GetModuleMass(float baseMass, ModifierStagingSituation situation) => Mathf.Max((isMultiLauncher ? (int)railAmmo : (int)railAmmo - 1), 0) * missileMass;
 
@@ -47,7 +45,8 @@ UI_ProgressBar(affectSymCounterparts = UI_Scene.None, controlEnabled = false, sc
         //public float tntmass = 1;
         AvailablePart missilePart;
         public Part SpawnedMissile;
-        public bool SpawnMissile(Transform MissileTransform, float offset = 0, bool deductAmmo = true)
+        public string spawnVariantName = ""; // Variant to select on spawned missiles with MissileDummyVariant
+        public bool SpawnMissile(Transform MissileTransform, float offset = 0, float vOffset = 0, bool deductAmmo = true)
         {
             if (railAmmo >= 1 || BDArmorySettings.INFINITE_ORDINANCE)
             {
@@ -61,8 +60,11 @@ UI_ProgressBar(affectSymCounterparts = UI_Scene.None, controlEnabled = false, sc
                         {
                             var partNode = new ConfigNode();
                             PartSnapshot(missilePart.partPrefab).CopyTo(partNode);
-                            //SpawnedMissile = CreatePart(partNode, MissileTransform.transform.position - MissileTransform.TransformDirection(missilePart.partPrefab.srfAttachNode.originalPosition),
-                            SpawnedMissile = CreatePart(partNode, offset > 0 ? (MissileTransform.position + MissileTransform.forward * offset) : MissileTransform.transform.position, MissileTransform.rotation, this.part);
+                            if (!string.IsNullOrEmpty(spawnVariantName)) MissileDummyVariant.ApplyToSnapshot(partNode, missilePart.partPrefab, spawnVariantName);
+                            var position = MissileTransform.position;
+                            position += offset * MissileTransform.forward;
+                            position += vOffset * MissileTransform.right;
+                            SpawnedMissile = CreatePart(partNode, position, MissileTransform.rotation, this.part);
                             ModuleMissileRearm MMR = SpawnedMissile.FindModuleImplementing<ModuleMissileRearm>();
                             if (MMR != null) SpawnedMissile.RemoveModule(MMR);
                             if (!BDArmorySettings.INFINITE_ORDINANCE && deductAmmo)
@@ -132,10 +134,10 @@ UI_ProgressBar(affectSymCounterparts = UI_Scene.None, controlEnabled = false, sc
                 StartCoroutine(GetMissileValues(MML));
             //GameEvents.onEditorShipModified.Add(ShipModified);
             if (maxAmmo < 0) maxAmmo = railAmmo;
-            if (maxAmmo == 1) Fields["railAmmo"].guiActiveEditor = false;
+            if (maxAmmo == 1) Fields[nameof(railAmmo)].guiActiveEditor = false;
             else
             {
-                UI_FloatRange Ammo = (UI_FloatRange)Fields["railAmmo"].uiControlEditor;
+                UI_FloatRange Ammo = (UI_FloatRange)Fields[nameof(railAmmo)].uiControlEditor;
                 Ammo.maxValue = maxAmmo;
             }
             if (HighLogic.LoadedSceneIsFlight)
@@ -148,7 +150,7 @@ UI_ProgressBar(affectSymCounterparts = UI_Scene.None, controlEnabled = false, sc
                         linkedMagazines.Add(mmm.Current);
                         magazineAmmo += (int)mmm.Current.ammoCount;
                     }
-                UI_ProgressBar ordnance = (UI_ProgressBar)Fields["ammoRemaining"].uiControlFlight;
+                UI_ProgressBar ordnance = (UI_ProgressBar)Fields[nameof(ammoRemaining)].uiControlFlight;
                 ordnance.maxValue = railAmmo;
                 ammoRemaining = railAmmo;
             }
@@ -180,7 +182,8 @@ UI_ProgressBar(affectSymCounterparts = UI_Scene.None, controlEnabled = false, sc
                 }
             if (missilePart == null)
             {
-                Debug.LogWarning($"[BDArmory.ModuleMissileRearm]: Failed to find missile part ({MissileName}) on {part.partInfo.name}");
+                if (!(HighLogic.LoadedSceneIsEditor && !part.ConnectedToShip())) // Don't spam logs when the part isn't attached to the ship yet.
+                    Debug.LogWarning($"[BDArmory.ModuleMissileRearm]: Failed to find missile part ({MissileName}) on {part.partInfo.name}");
                 missileCost = 0;
                 missileMass = 0;
                 yield break;
@@ -219,7 +222,7 @@ UI_ProgressBar(affectSymCounterparts = UI_Scene.None, controlEnabled = false, sc
                     partConfigTemp = missilePart.partPrefab.partInfo.partUrlConfig;
                     Debug.LogWarning($"[BDArmory.ModuleMissileRearm]: GetConfig from partURL {missilePart.partPrefab.partInfo.partUrl} failed! Using missilePart.partPrefab.partInfo.partUrlConfig. Potentially multiple parts in one file!");
                 }
-                    
+
                 MML.subMunitionPath = MML.GetMeshurl(partConfigTemp);
             }
         }

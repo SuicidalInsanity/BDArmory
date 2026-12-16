@@ -419,6 +419,7 @@ namespace BDArmory.UI
                             return;
                         }
                         inputFields = new List<string> {
+                            // PID
                             nameof(AI.steerMult),
                             nameof(AI.steerKiAdjust),
                             nameof(AI.steerDamping),
@@ -447,6 +448,7 @@ namespace BDArmory.UI
                             nameof(AI.threeAxisPIDRollKi),
                             nameof(AI.threeAxisPIDRollDamping),
 
+                            // PID Auto-Tuning
                             nameof(AI.autoTuningOptionNumSamples),
                             nameof(AI.autoTuningOptionFastResponseRelevance),
                             nameof(AI.autoTuningOptionInitialLearningRate),
@@ -455,11 +457,12 @@ namespace BDArmory.UI
                             nameof(AI.autoTuningSpeed),
                             nameof(AI.autoTuningRecenteringDistance),
 
+                            // Altitude
                             nameof(AI.defaultAltitude),
                             nameof(AI.minAltitude),
                             nameof(AI.maxAltitude),
-                            nameof(AI.bombingAltitude),
 
+                            // Speed
                             nameof(AI.maxSpeed),
                             nameof(AI.takeOffSpeed),
                             nameof(AI.minSpeed),
@@ -469,6 +472,7 @@ namespace BDArmory.UI
                             nameof(AI.ABOverrideThreshold),
                             nameof(AI.brakingPriority),
 
+                            // Control Limits
                             nameof(AI.maxSteer),
                             nameof(AI.lowSpeedSwitch),
                             nameof(AI.maxSteerAtMaxSpeed),
@@ -476,19 +480,24 @@ namespace BDArmory.UI
                             nameof(AI.altitudeSteerLimiterFactor),
                             nameof(AI.altitudeSteerLimiterAltitude),
                             nameof(AI.maxBank),
-                            nameof(AI.waypointPreRollTime),
-                            nameof(AI.waypointYawAuthorityTime),
                             nameof(AI.maxAllowedGForce),
                             nameof(AI.maxAllowedAoA),
                             nameof(AI.postStallAoA),
                             nameof(AI.ImmelmannTurnAngle),
                             nameof(AI.ImmelmannPitchUpBias),
 
+                            // Bombing
+                            nameof(AI.bombingAltitude),
+                            nameof(AI.divebombingAngle),
+                            nameof(AI.extendDistanceBombing),
+
+                            // Evade/Extend
                             nameof(AI.minEvasionTime),
                             nameof(AI.evasionNonlinearity),
                             nameof(AI.evasionThreshold),
                             nameof(AI.evasionTimeThreshold),
                             nameof(AI.evasionMinRangeThreshold),
+                            nameof(AI.evasionMissileEmergencyNotchVel),
                             nameof(AI.collisionAvoidanceThreshold),
                             nameof(AI.vesselCollisionAvoidanceLookAheadPeriod),
                             nameof(AI.vesselCollisionAvoidanceStrength),
@@ -498,27 +507,34 @@ namespace BDArmory.UI
                             nameof(AI.extendDistanceAirToAir),
                             nameof(AI.extendAngleAirToAir),
                             nameof(AI.extendDistanceAirToGroundGuns),
-                            nameof(AI.extendDistanceAirToGround),
                             nameof(AI.extendTargetVel),
                             nameof(AI.extendTargetAngle),
                             nameof(AI.extendTargetDist),
                             nameof(AI.extendAbortTime),
                             nameof(AI.extendMinGainRate),
 
+                            // Terrain Avoidance
                             nameof(AI.turnRadiusTwiddleFactorMin),
                             nameof(AI.turnRadiusTwiddleFactorMax),
                             nameof(AI.terrainAvoidanceCriticalAngle),
                             nameof(AI.controlSurfaceDeploymentTime),
                             nameof(AI.postTerrainAvoidanceCoolDownDuration),
-                            nameof(AI.waypointTerrainAvoidance),
 
+                            // Ramming
                             nameof(AI.controlSurfaceLag),
+
+                            // Waypoints
+                            nameof(AI.waypointPreRollTime),
+                            nameof(AI.waypointYawAuthorityTime),
+                            nameof(AI.waypointControlJerkPreventionTime),
+                            nameof(AI.waypointMaxSpeedReductionFactor),
+                            nameof(AI.waypointSlowDownLeadTime),
+                            nameof(AI.waypointTerrainAvoidance),
                         }.ToDictionary(key => key, key =>
                         {
                             var (value, minValue, maxValue, meta) = GetAIFieldLimits(aiType, ActiveAI, key);
                             return gameObject.AddComponent<NumericInputField>().Initialise(0, value, minValue, maxValue, meta);
                         });
-                        showSection[Section.UpToEleven] = AI.UpToEleven;
                     }
                     break;
                 case AIType.SurfaceAI:
@@ -549,7 +565,6 @@ namespace BDArmory.UI
                             var (value, minValue, maxValue, meta) = GetAIFieldLimits(aiType, ActiveAI, key);
                             return gameObject.AddComponent<NumericInputField>().Initialise(0, value, minValue, maxValue, meta);
                         });
-                        showSection[Section.UpToEleven] = AI.UpToEleven;
                     }
                     break;
                 case AIType.VTOLAI:
@@ -582,7 +597,6 @@ namespace BDArmory.UI
                             var (value, minValue, maxValue, meta) = GetAIFieldLimits(aiType, ActiveAI, key);
                             return gameObject.AddComponent<NumericInputField>().Initialise(0, value, minValue, maxValue, meta);
                         });
-                        showSection[Section.UpToEleven] = AI.UpToEleven;
                     }
                     break;
                 case AIType.OrbitalAI:
@@ -626,6 +640,16 @@ namespace BDArmory.UI
             }
         }
 
+        /// <summary>
+        /// Refresh the Input Field limits.
+        /// AIs should call this after adjusting their UpToEleven fields.
+        /// </summary>
+        public void RefreshInputFields()
+        {
+            if (activeAIType != AIType.None)
+                SetInputFields(activeAIType);
+        }
+
         public void SyncInputFieldsNow(bool fromInputFields)
         {
             if (inputFields == null) return;
@@ -656,11 +680,11 @@ namespace BDArmory.UI
                     {
                         var fieldInfo = AI.GetType().GetField(field);
                         if (fieldInfo != null)
-                        { fieldInfo.SetValue(AI, Convert.ChangeType(inputFields[field].currentValue, fieldInfo.FieldType)); }
+                        { fieldInfo.SetValue(AI, Convert.ChangeType(inputFields[field].CurrentValue, fieldInfo.FieldType)); }
                         else // Check if it's a property instead of a field.
                         {
                             var propInfo = AI.GetType().GetProperty(field);
-                            propInfo.SetValue(AI, Convert.ChangeType(inputFields[field].currentValue, propInfo.PropertyType));
+                            propInfo.SetValue(AI, Convert.ChangeType(inputFields[field].CurrentValue, propInfo.PropertyType));
                         }
                     }
                     catch (Exception e) { Debug.LogError($"[BDArmory.BDArmoryAIGUI]: Failed to set current value of {field}: " + e.Message); }
@@ -770,7 +794,7 @@ namespace BDArmory.UI
             stylesConfigured = true;
         }
 
-        enum Section { UpToEleven, PID, Altitude, Speed, Control, Evasion, Terrain, Ramming, Combat, Misc, FixedAutoTuneFields, VehicleType }; // Sections and other important toggles.
+        enum Section { PID, Altitude, Speed, Control, Evasion, Terrain, Ramming, Combat, Bombing, Misc, FixedAutoTuneFields, VehicleType, Waypoints }; // Sections and other important toggles.
         static Dictionary<Section, bool> showSection = Enum.GetValues(typeof(Section)).Cast<Section>().ToDictionary(s => s, s => false);
         readonly Dictionary<Section, float> sectionHeights = [];
         const float contentBorder = 0.2f * entryHeight;
@@ -791,6 +815,11 @@ namespace BDArmory.UI
         Rect SettinglabelRect(float lines)
         {
             return new Rect(contentInnerMargin, lines * entryHeight, labelWidth, entryHeight);
+        }
+        Rect SettingSliderRect(float lines, float contentWidth, int pos, int of, int span)
+        {
+            var width = (contentWidth - 2 * contentMargin - labelWidth) / of;
+            return new Rect(sliderIndent + pos * width, (lines + 0.2f) * entryHeight, span * width, entryHeight);
         }
         Rect SettingSliderRect(float lines, float contentWidth)
         {
@@ -838,8 +867,8 @@ namespace BDArmory.UI
                         else
                         {
                             var field = inputFields[fieldName];
-                            field.tryParseValue(GUI.TextField(SettingTextRect(line, width), field.possibleValue, 8, field.style));
-                            value = (float)field.currentValue;
+                            field.TryParseValue(GUI.TextField(SettingTextRect(line, width), field.possibleValue, 8, field.style));
+                            value = (float)field.CurrentValue;
                         }
                         if (contextTipsEnabled)
                         {
@@ -867,8 +896,8 @@ namespace BDArmory.UI
                         else
                         {
                             var field = inputFields[fieldName];
-                            field.tryParseValue(GUI.TextField(SettingTextRect(line, width), field.possibleValue, 8, field.style));
-                            value = (float)field.currentValue;
+                            field.TryParseValue(GUI.TextField(SettingTextRect(line, width), field.possibleValue, 8, field.style));
+                            value = (float)field.CurrentValue;
                         }
                         if (contextTipsEnabled)
                         {
@@ -895,8 +924,8 @@ namespace BDArmory.UI
                         else
                         {
                             var field = inputFields[fieldName];
-                            field.tryParseValue(GUI.TextField(SettingTextRect(line, width), field.possibleValue, 8, field.style));
-                            value = (float)field.currentValue;
+                            field.TryParseValue(GUI.TextField(SettingTextRect(line, width), field.possibleValue, 8, field.style));
+                            value = (float)field.CurrentValue;
                         }
                         if (contextTipsEnabled)
                         {
@@ -1013,6 +1042,9 @@ namespace BDArmory.UI
                                 showSection[Section.Control] = GUI.Toggle(SubsectionRect(line), showSection[Section.Control], StringUtils.Localize("#LOC_BDArmory_AIWindow_Control"), showSection[Section.Control] ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//"Control"
 
                                 line += 1.2f;
+                                showSection[Section.Bombing] = GUI.Toggle(SubsectionRect(line), showSection[Section.Bombing], StringUtils.Localize("#LOC_BDArmory_AIWindow_Bombing"), showSection[Section.Bombing] ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//"Bombing"
+
+                                line += 1.2f;
                                 showSection[Section.Evasion] = GUI.Toggle(SubsectionRect(line), showSection[Section.Evasion], StringUtils.Localize("#LOC_BDArmory_AIWindow_EvadeExtend"), showSection[Section.Evasion] ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//"Evasion"
 
                                 line += 1.2f;
@@ -1022,15 +1054,16 @@ namespace BDArmory.UI
                                 showSection[Section.Ramming] = GUI.Toggle(SubsectionRect(line), showSection[Section.Ramming], StringUtils.Localize("#LOC_BDArmory_AIWindow_Ramming"), showSection[Section.Ramming] ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//"Ramming"
 
                                 line += 1.2f;
+                                showSection[Section.Waypoints] = GUI.Toggle(SubsectionRect(line), showSection[Section.Waypoints], StringUtils.Localize("#LOC_BDArmory_AIWindow_Waypoints"), showSection[Section.Waypoints] ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//"Waypoints"
+
+                                line += 1.2f;
                                 showSection[Section.Misc] = GUI.Toggle(SubsectionRect(line), showSection[Section.Misc], StringUtils.Localize("#LOC_BDArmory_AIWindow_Misc"), showSection[Section.Misc] ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//"Misc"
 
                                 line += 1.5f;
-                                if (showSection[Section.UpToEleven] != (AI.UpToEleven = GUI.Toggle(SubsectionRect(line), AI.UpToEleven,
+                                // The AI should call BDArmoryAIGUI.Instance.RefreshInputFields(); as part of toggling UpToEleven.
+                                AI.UpToEleven = GUI.Toggle(SubsectionRect(line), AI.UpToEleven,
                                     AI.UpToEleven ? StringUtils.Localize("#LOC_BDArmory_AI_UnclampTuning_enabledText") : StringUtils.Localize("#LOC_BDArmory_AI_UnclampTuning_disabledText"),
-                                    AI.UpToEleven ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))//"Misc"
-                                {
-                                    SetInputFields(activeAIType);
-                                }
+                                    AI.UpToEleven ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//"Misc"
 
                                 #region Store/Restore
                                 line += 1.5f;
@@ -1040,7 +1073,7 @@ namespace BDArmory.UI
                                     AI.StoreSettings();
                                 }
 
-                                if (AI.Events["RestoreSettings"].active == true)
+                                if (AI.Events[nameof(AI.RestoreSettings)].active == true)
                                 {
                                     line += 1f;
                                     GUIStyle restoreStyle = BDArmorySetup.ButtonStyle;
@@ -1054,7 +1087,7 @@ namespace BDArmory.UI
                                 minHeight = contentTop + (line + 1f) * entryHeight + _windowMargin;
                             }
 
-                            if (showSection[Section.PID] || showSection[Section.Altitude] || showSection[Section.Speed] || showSection[Section.Control] || showSection[Section.Evasion] || showSection[Section.Terrain] || showSection[Section.Ramming] || showSection[Section.Misc])
+                            if (showSection[Section.PID] || showSection[Section.Altitude] || showSection[Section.Speed] || showSection[Section.Control] || showSection[Section.Bombing] || showSection[Section.Evasion] || showSection[Section.Terrain] || showSection[Section.Ramming] || showSection[Section.Waypoints] || showSection[Section.Misc])
                             {
                                 scrollViewVectors[AIType.PilotAI] = GUI.BeginScrollView(new Rect(contentIndent, contentTop + entryHeight * 1.5f, ColumnWidth * 2 - contentIndent, WindowHeight - entryHeight * 1.5f - 2 * contentTop), scrollViewVectors.GetValueOrDefault(AIType.PilotAI), new Rect(0, 0, contentWidth - contentMargin * 2, height + contentTop));
 
@@ -1324,10 +1357,12 @@ namespace BDArmory.UI
                                         inputFields["maxAltitude"].SetCurrentValue(AI.maxAltitude);
                                     }
 
-                                    AI.hardMinAltitude = GUI.Toggle(ToggleButtonRects(altLines, 0, 2, contentWidth), AI.hardMinAltitude,
-                                        StringUtils.Localize("#LOC_BDArmory_AI_HardMinAltitude"), AI.hardMinAltitude ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//"Hard Min Altitude"
-                                    AI.maxAltitudeToggle = GUI.Toggle(ToggleButtonRects(altLines, 1, 2, contentWidth), AI.maxAltitudeToggle,
-                                        StringUtils.Localize("#LOC_BDArmory_AIWindow_MaxAltitude"), AI.maxAltitudeToggle ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//"max altitude AGL"
+                                    if (AI.hardMinAltitude != (AI.hardMinAltitude = GUI.Toggle(ToggleButtonRects(altLines, 0, 2, contentWidth), AI.hardMinAltitude,
+                                    StringUtils.Localize("#LOC_BDArmory_AI_HardMinAltitude"), AI.hardMinAltitude ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))//"Hard Min Altitude"
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.hardMinAltitude)]);
+                                    if (AI.maxAltitudeToggle != (AI.maxAltitudeToggle = GUI.Toggle(ToggleButtonRects(altLines, 1, 2, contentWidth), AI.maxAltitudeToggle,
+                                    StringUtils.Localize("#LOC_BDArmory_AIWindow_MaxAltitude"), AI.maxAltitudeToggle ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))//"max altitude AGL"
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.maxAltitudeToggle)]);
                                     altLines += 1.25f;
 
                                     if (AI.maxAltitudeToggle)
@@ -1341,11 +1376,7 @@ namespace BDArmory.UI
                                             inputFields["defaultAltitude"].SetCurrentValue(AI.defaultAltitude);
                                         }
                                     }
-                                    altLines = ContentEntry(ContentType.FloatSlider, altLines, contentWidth, ref AI.bombingAltitude, nameof(AI.bombingAltitude), "BombingAltitude", $"{AI.bombingAltitude:0}m");
 
-                                    AI.divebombing = GUI.Toggle(ToggleButtonRects(altLines, 0, 2, contentWidth), AI.divebombing,
-StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//"Hard Min Altitude"
-                                    altLines += 1.25f;
                                     GUI.EndGroup();
                                     sectionHeights[Section.Altitude] = Mathf.Lerp(sectionHeight, altLines, 0.15f);
                                     altLines += 0.1f;
@@ -1388,8 +1419,6 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                     ctrlLines = ContentEntry(ContentType.FloatSlider, ctrlLines, contentWidth, ref AI.altitudeSteerLimiterFactor, nameof(AI.altitudeSteerLimiterFactor), "AltitudeSteerLimiterFactor", $"{AI.altitudeSteerLimiterFactor:0}");
                                     ctrlLines = ContentEntry(ContentType.FloatSlider, ctrlLines, contentWidth, ref AI.altitudeSteerLimiterAltitude, nameof(AI.altitudeSteerLimiterAltitude), "AltitudeSteerLimiterAltitude", $"{AI.altitudeSteerLimiterAltitude:0}m");
                                     ctrlLines = ContentEntry(ContentType.FloatSlider, ctrlLines, contentWidth, ref AI.maxBank, nameof(AI.maxBank), "BankLimiter", $"{AI.maxBank:0}°");
-                                    ctrlLines = ContentEntry(ContentType.FloatSlider, ctrlLines, contentWidth, ref AI.waypointPreRollTime, nameof(AI.waypointPreRollTime), "WaypointPreRollTime", $"{AI.waypointPreRollTime:0.00}s");
-                                    ctrlLines = ContentEntry(ContentType.FloatSlider, ctrlLines, contentWidth, ref AI.waypointYawAuthorityTime, nameof(AI.waypointYawAuthorityTime), "WaypointYawAuthorityTime", $"{AI.waypointYawAuthorityTime:0.0}s");
                                     ctrlLines = ContentEntry(ContentType.FloatSlider, ctrlLines, contentWidth, ref AI.maxAllowedGForce, nameof(AI.maxAllowedGForce), "MaxAllowedGForce", $"{AI.maxAllowedGForce:0.0}<i>g</i>");
                                     ctrlLines = ContentEntry(ContentType.FloatSlider, ctrlLines, contentWidth, ref AI.maxAllowedAoA, nameof(AI.maxAllowedAoA), "MaxAllowedAoA", $"{AI.maxAllowedAoA:0.0}°");
                                     if (!(BDArmorySettings.RUNWAY_PROJECT && BDArmorySettings.RUNWAY_PROJECT_ROUND == 55))
@@ -1401,6 +1430,50 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                     sectionHeights[Section.Control] = Mathf.Lerp(sectionHeight, ctrlLines, 0.15f);
                                     ctrlLines += 0.1f;
                                     contentHeight += ctrlLines * entryHeight;
+                                }
+                                if (showSection[Section.Bombing])
+                                {
+                                    float bombingLines = 0.2f;
+                                    var sectionHeight = sectionHeights.GetValueOrDefault(Section.Combat);
+                                    GUI.BeginGroup(new(contentBorder, contentHeight + bombingLines * entryHeight, contentWidth, sectionHeight * entryHeight), GUIContent.none, BDArmorySetup.SelectedButtonStyle);
+                                    bombingLines += 0.25f;
+                                    if (AI.divebombing != (AI.divebombing = GUI.Toggle(ToggleButtonRects(bombingLines, 0, 2, contentWidth), AI.divebombing, StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.divebombing)]);
+                                    bombingLines += 1.25f;
+
+                                    bombingLines = ContentEntry(ContentType.FloatSlider, bombingLines, contentWidth, ref AI.bombingAltitude, nameof(AI.bombingAltitude), "BombingAltitude", $"{AI.bombingAltitude:0}m");
+
+                                    if (AI.divebombing)
+                                    {
+                                        bombingLines = ContentEntry(ContentType.FloatSlider, bombingLines, contentWidth, ref AI.divebombingAngle, nameof(AI.divebombingAngle), "DiveBombingAngle", $"{AI.divebombingAngle:0}°");
+
+                                        GUI.Label(SettinglabelRect(bombingLines), $"{StringUtils.Localize($"#LOC_BDArmory_AIWindow_DiveBombingOvershootPID")}:", Label);
+                                        if (BDArmorySettings.DEBUG_TELEMETRY) AI.divebombCorrection.debug = GUI.Toggle(new Rect(contentInnerMargin + labelWidth * 2 / 3, bombingLines * entryHeight, labelWidth / 3, entryHeight), AI.divebombCorrection.debug, "Debug", AI.divebombCorrection.debug ? BoldLabel : Label);
+                                        GUI.Label(SettingSliderRect(bombingLines, contentWidth, 0, 9, 1), $"P:{AI.divebombCorrection.P:0.0}", Label);
+                                        AI.divebombCorrection.P = BDAMath.RoundToUnit(GUI.HorizontalSlider(SettingSliderRect(bombingLines, contentWidth, 1, 9, 2), AI.divebombCorrection.P, 0, 10), 0.1f);
+                                        GUI.Label(SettingSliderRect(bombingLines, contentWidth, 3, 9, 1), $"I:{AI.divebombCorrection.I:0.0}", Label);
+                                        AI.divebombCorrection.I = BDAMath.RoundToUnit(GUI.HorizontalSlider(SettingSliderRect(bombingLines, contentWidth, 4, 9, 2), AI.divebombCorrection.I, 0, 1), 0.1f);
+                                        GUI.Label(SettingSliderRect(bombingLines, contentWidth, 6, 9, 1), $"D:{AI.divebombCorrection.D:0.0}", Label);
+                                        AI.divebombCorrection.D = BDAMath.RoundToUnit(GUI.HorizontalSlider(SettingSliderRect(bombingLines, contentWidth, 7, 9, 2), AI.divebombCorrection.D, 0, 1), 0.1f);
+                                        ++bombingLines;
+                                    }
+
+                                    GUI.Label(SettinglabelRect(bombingLines), $"{StringUtils.Localize($"#LOC_BDArmory_AIWindow_BombingLateralPID")}:", Label);
+                                    if (BDArmorySettings.DEBUG_TELEMETRY) AI.bombingLateralCorrection.debug = GUI.Toggle(new Rect(contentInnerMargin + labelWidth * 2 / 3, bombingLines * entryHeight, labelWidth / 3, entryHeight), AI.bombingLateralCorrection.debug, "Debug", AI.bombingLateralCorrection.debug ? BoldLabel : Label);
+                                    GUI.Label(SettingSliderRect(bombingLines, contentWidth, 0, 9, 1), $"P:{AI.bombingLateralCorrection.P:0.0}", Label);
+                                    AI.bombingLateralCorrection.P = BDAMath.RoundToUnit(GUI.HorizontalSlider(SettingSliderRect(bombingLines, contentWidth, 1, 9, 2), AI.bombingLateralCorrection.P, 0, 2), 0.1f);
+                                    GUI.Label(SettingSliderRect(bombingLines, contentWidth, 3, 9, 1), $"I:{AI.bombingLateralCorrection.I:0.0}", Label);
+                                    AI.bombingLateralCorrection.I = BDAMath.RoundToUnit(GUI.HorizontalSlider(SettingSliderRect(bombingLines, contentWidth, 4, 9, 2), AI.bombingLateralCorrection.I, 0, 1), 0.1f);
+                                    GUI.Label(SettingSliderRect(bombingLines, contentWidth, 6, 9, 1), $"D:{AI.bombingLateralCorrection.D:0.0}", Label);
+                                    AI.bombingLateralCorrection.D = BDAMath.RoundToUnit(GUI.HorizontalSlider(SettingSliderRect(bombingLines, contentWidth, 7, 9, 2), AI.bombingLateralCorrection.D, 0, 1), 0.1f);
+                                    ++bombingLines;
+
+                                    bombingLines = ContentEntry(ContentType.FloatSlider, bombingLines, contentWidth, ref AI.extendDistanceBombing, nameof(AI.extendDistanceBombing), "BombingExtendDistance", $"{AI.extendDistanceBombing:0}m");
+
+                                    GUI.EndGroup();
+                                    sectionHeights[Section.Combat] = Mathf.Lerp(sectionHeight, bombingLines, 0.15f);
+                                    bombingLines += 0.1f;
+                                    contentHeight += bombingLines * entryHeight;
                                 }
                                 if (showSection[Section.Evasion])
                                 {
@@ -1417,11 +1490,14 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                     evadeLines = ContentEntry(ContentType.SemiLogSlider, evadeLines, contentWidth, ref AI.evasionMinRangeThreshold, nameof(AI.evasionMinRangeThreshold), "EvasionMinRangeThreshold", AI.evasionMinRangeThreshold < 1000 ? $"{AI.evasionMinRangeThreshold:0}m" : $"{AI.evasionMinRangeThreshold / 1000:0}km");
                                     evadeLines = ContentEntry(ContentType.FloatSlider, evadeLines, contentWidth, ref AI.evasionNonlinearity, nameof(AI.evasionNonlinearity), "EvasionNonlinearity", $"{AI.evasionNonlinearity:0.0}°");
 
-                                    AI.evasionIgnoreMyTargetTargetingMe = GUI.Toggle(ToggleButtonRect(evadeLines, contentWidth), AI.evasionIgnoreMyTargetTargetingMe, StringUtils.Localize("#LOC_BDArmory_AI_EvasionIgnoreMyTargetTargetingMe"), AI.evasionIgnoreMyTargetTargetingMe ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);
+                                    if (AI.evasionIgnoreMyTargetTargetingMe != (AI.evasionIgnoreMyTargetTargetingMe = GUI.Toggle(ToggleButtonRect(evadeLines, contentWidth), AI.evasionIgnoreMyTargetTargetingMe, StringUtils.Localize("#LOC_BDArmory_AI_EvasionIgnoreMyTargetTargetingMe"), AI.evasionIgnoreMyTargetTargetingMe ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.evasionIgnoreMyTargetTargetingMe)]);
                                     evadeLines += 1.25f;
 
-                                    AI.evasionMissileKinematic = GUI.Toggle(ToggleButtonRect(evadeLines, contentWidth), AI.evasionMissileKinematic, StringUtils.Localize("#LOC_BDArmory_AI_EvasionMissileKinematic"), AI.evasionMissileKinematic ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);
+                                    if (AI.evasionMissileKinematic != (AI.evasionMissileKinematic = GUI.Toggle(ToggleButtonRect(evadeLines, contentWidth), AI.evasionMissileKinematic, StringUtils.Localize("#LOC_BDArmory_AI_EvasionMissileKinematic"), AI.evasionMissileKinematic ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.evasionMissileKinematic)]);
                                     evadeLines += 1.25f;
+                                    evadeLines = ContentEntry(ContentType.FloatSlider, evadeLines, contentWidth, ref AI.evasionMissileEmergencyNotchVel, nameof(AI.evasionMissileEmergencyNotchVel), "EvasionMissileEmergencyNotch", $"{AI.evasionMissileEmergencyNotchVel:0.0} m/s");
                                     #endregion
 
                                     #region Craft Avoidance
@@ -1443,14 +1519,14 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                         evadeLines = ContentEntry(ContentType.FloatSlider, evadeLines, contentWidth, ref AI.extendDistanceAirToAir, nameof(AI.extendDistanceAirToAir), "ExtendDistanceAirToAir", $"{AI.extendDistanceAirToAir:0}m");
                                         evadeLines = ContentEntry(ContentType.FloatSlider, evadeLines, contentWidth, ref AI.extendAngleAirToAir, nameof(AI.extendAngleAirToAir), "ExtendAngleAirToAir", $"{AI.extendAngleAirToAir:0}°");
                                         evadeLines = ContentEntry(ContentType.FloatSlider, evadeLines, contentWidth, ref AI.extendDistanceAirToGroundGuns, nameof(AI.extendDistanceAirToGroundGuns), "ExtendDistanceAirToGroundGuns", $"{AI.extendDistanceAirToGroundGuns:0}m");
-                                        evadeLines = ContentEntry(ContentType.FloatSlider, evadeLines, contentWidth, ref AI.extendDistanceAirToGround, nameof(AI.extendDistanceAirToGround), "ExtendDistanceAirToGround", $"{AI.extendDistanceAirToGround:0}m");
                                         evadeLines = ContentEntry(ContentType.FloatSlider, evadeLines, contentWidth, ref AI.extendTargetVel, nameof(AI.extendTargetVel), "ExtendTargetVel", $"{AI.extendTargetVel:0.0}");
                                         evadeLines = ContentEntry(ContentType.FloatSlider, evadeLines, contentWidth, ref AI.extendTargetAngle, nameof(AI.extendTargetAngle), "ExtendTargetAngle", $"{AI.extendTargetAngle:0}°");
                                         evadeLines = ContentEntry(ContentType.FloatSlider, evadeLines, contentWidth, ref AI.extendTargetDist, nameof(AI.extendTargetDist), "ExtendTargetDist", $"{AI.extendTargetDist:0}m");
                                         evadeLines = ContentEntry(ContentType.FloatSlider, evadeLines, contentWidth, ref AI.extendAbortTime, nameof(AI.extendAbortTime), "ExtendAbortTime", $"{AI.extendAbortTime:0}s");
                                         evadeLines = ContentEntry(ContentType.FloatSlider, evadeLines, contentWidth, ref AI.extendMinGainRate, nameof(AI.extendMinGainRate), "ExtendMinGainRate", $"{AI.extendMinGainRate:0}m/s");
                                     }
-                                    AI.canExtend = GUI.Toggle(ToggleButtonRect(evadeLines, contentWidth), AI.canExtend, StringUtils.Localize("#LOC_BDArmory_AI_ExtendToggle"), AI.canExtend ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//"Dynamic pid"
+                                    if (AI.canExtend != (AI.canExtend = GUI.Toggle(ToggleButtonRect(evadeLines, contentWidth), AI.canExtend, StringUtils.Localize("#LOC_BDArmory_AI_ExtendToggle"), AI.canExtend ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))//"Dynamic pid"
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.canExtend)]);
                                     evadeLines += 1.25f;
                                     #endregion
 
@@ -1492,7 +1568,6 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
 
                                     gndLines = ContentEntry(ContentType.FloatSlider, gndLines, contentWidth, ref AI.controlSurfaceDeploymentTime, nameof(AI.controlSurfaceDeploymentTime), "TerrainAvoidanceVesselReactionTime", $"{AI.controlSurfaceDeploymentTime:0.0}s");
                                     gndLines = ContentEntry(ContentType.FloatSlider, gndLines, contentWidth, ref AI.postTerrainAvoidanceCoolDownDuration, nameof(AI.postTerrainAvoidanceCoolDownDuration), "TerrainAvoidancePostAvoidanceCoolDown", $"{AI.postTerrainAvoidanceCoolDownDuration:0.00}s");
-                                    gndLines = ContentEntry(ContentType.FloatSlider, gndLines, contentWidth, ref AI.waypointTerrainAvoidance, nameof(AI.waypointTerrainAvoidance), "WaypointTerrainAvoidance", $"{AI.waypointTerrainAvoidance:0.00}");
 
                                     GUI.EndGroup();
                                     sectionHeights[Section.Terrain] = Mathf.Lerp(sectionHeight, gndLines, 0.15f);
@@ -1508,14 +1583,16 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
 
                                     GUI.Label(SettinglabelRect(ramLines++), StringUtils.Localize("#LOC_BDArmory_AIWindow_Ramming"), BoldLabel);//"Ramming"
 
-                                    AI.allowRamming = GUI.Toggle(ToggleButtonRect(ramLines, contentWidth), AI.allowRamming,
-                                        StringUtils.Localize("#LOC_BDArmory_AI_AllowRamming"), AI.allowRamming ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//"Allow Ramming"
+                                    if (AI.allowRamming != (AI.allowRamming = GUI.Toggle(ToggleButtonRect(ramLines, contentWidth), AI.allowRamming,
+                                        StringUtils.Localize("#LOC_BDArmory_AI_AllowRamming"), AI.allowRamming ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))//"Allow Ramming"
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.allowRamming)]);
                                     ramLines += 1.25f;
 
                                     if (AI.allowRamming)
                                     {
-                                        AI.allowRammingGroundTargets = GUI.Toggle(ToggleButtonRect(ramLines, contentWidth), AI.allowRammingGroundTargets,
-                                            StringUtils.Localize("#LOC_BDArmory_AI_AllowRammingGroundTargets"), AI.allowRammingGroundTargets ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//"Include Ground Targets"
+                                        if (AI.allowRammingGroundTargets != (AI.allowRammingGroundTargets = GUI.Toggle(ToggleButtonRect(ramLines, contentWidth), AI.allowRammingGroundTargets,
+                                            StringUtils.Localize("#LOC_BDArmory_AI_AllowRammingGroundTargets"), AI.allowRammingGroundTargets ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))//"Include Ground Targets"
+                                            AI.UpdateToggle(AI.Fields[nameof(AI.allowRammingGroundTargets)]);
                                         ramLines += 1.25f;
                                         ramLines = ContentEntry(ContentType.FloatSlider, ramLines, contentWidth, ref AI.controlSurfaceLag, nameof(AI.controlSurfaceLag), "ControlSurfaceLag", $"{AI.controlSurfaceLag:0.00}s");
                                     }
@@ -1525,6 +1602,27 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                     ramLines += 0.1f;
                                     contentHeight += ramLines * entryHeight;
                                 }
+                                if (showSection[Section.Waypoints])
+                                {
+                                    float waypointsLines = 0.2f;
+                                    var sectionHeight = sectionHeights.GetValueOrDefault(Section.Ramming);
+                                    GUI.BeginGroup(new Rect(contentBorder, contentHeight + waypointsLines * entryHeight, contentWidth, sectionHeight * entryHeight), GUIContent.none, BDArmorySetup.SelectedButtonStyle);
+                                    waypointsLines += 0.25f;
+
+                                    GUI.Label(SettinglabelRect(waypointsLines++), StringUtils.Localize("#LOC_BDArmory_AIWindow_Waypoints"), BoldLabel);//"Waypoints"
+
+                                    waypointsLines = ContentEntry(ContentType.FloatSlider, waypointsLines, contentWidth, ref AI.waypointPreRollTime, nameof(AI.waypointPreRollTime), "WaypointPreRollTime", $"{AI.waypointPreRollTime:0.00}s");
+                                    waypointsLines = ContentEntry(ContentType.FloatSlider, waypointsLines, contentWidth, ref AI.waypointYawAuthorityTime, nameof(AI.waypointYawAuthorityTime), "WaypointYawAuthorityTime", $"{AI.waypointYawAuthorityTime:0.0}s");
+                                    waypointsLines = ContentEntry(ContentType.FloatSlider, waypointsLines, contentWidth, ref AI.waypointControlJerkPreventionTime, nameof(AI.waypointControlJerkPreventionTime), "WaypointControlJerkPreventionTime", $"{AI.waypointControlJerkPreventionTime:0.00}s");
+                                    waypointsLines = ContentEntry(ContentType.SemiLogSlider, waypointsLines, contentWidth, ref AI.waypointMaxSpeedReductionFactor, nameof(AI.waypointMaxSpeedReductionFactor), "WaypointMaxSpeedReductionFactor", $"{AI.waypointMaxSpeedReductionFactor:G4} / °");
+                                    waypointsLines = ContentEntry(ContentType.FloatSlider, waypointsLines, contentWidth, ref AI.waypointSlowDownLeadTime, nameof(AI.waypointSlowDownLeadTime), "WaypointSlowDownLeadTime", $"{AI.waypointSlowDownLeadTime:0.0}s");
+                                    waypointsLines = ContentEntry(ContentType.FloatSlider, waypointsLines, contentWidth, ref AI.waypointTerrainAvoidance, nameof(AI.waypointTerrainAvoidance), "WaypointTerrainAvoidance", $"{AI.waypointTerrainAvoidance:0.00}");
+
+                                    GUI.EndGroup();
+                                    sectionHeights[Section.Ramming] = Mathf.Lerp(sectionHeight, waypointsLines, 0.15f);
+                                    waypointsLines += 0.1f;
+                                    contentHeight += waypointsLines * entryHeight;
+                                }
                                 if (showSection[Section.Misc])
                                 {
                                     float miscLines = 0.2f;
@@ -1533,15 +1631,16 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                     miscLines += 0.25f;
 
                                     GUI.Label(SettinglabelRect(miscLines++), StringUtils.Localize("#LOC_BDArmory_AI_Orbit"), BoldLabel);//"orbit"
-                                    AI.ClockwiseOrbit = GUI.Toggle(ToggleButtonRect(miscLines, contentWidth), AI.ClockwiseOrbit,
+                                    if (AI.ClockwiseOrbit != (AI.ClockwiseOrbit = GUI.Toggle(ToggleButtonRect(miscLines, contentWidth), AI.ClockwiseOrbit,
                                         AI.ClockwiseOrbit ? StringUtils.Localize("#LOC_BDArmory_AI_Orbit_Starboard") : StringUtils.Localize("#LOC_BDArmory_AI_Orbit_Port"),
-                                        AI.ClockwiseOrbit ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);
+                                        AI.ClockwiseOrbit ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.ClockwiseOrbit)]);
                                     miscLines += 1.25f;
                                     if (contextTipsEnabled) GUI.Label(ContextLabelRect(miscLines++), StringUtils.Localize("#LOC_BDArmory_AIWindow_Orbit_Context"), Label);//"orbit direction"
 
                                     GUI.Label(SettinglabelRect(miscLines++), StringUtils.Localize("#LOC_BDArmory_AI_Standby"), BoldLabel);//"Standby"
-                                    AI.standbyMode = GUI.Toggle(ToggleButtonRect(miscLines, contentWidth),
-                                    AI.standbyMode, AI.standbyMode ? StringUtils.Localize("#LOC_BDArmory_On") : StringUtils.Localize("#LOC_BDArmory_Off"), AI.standbyMode ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//"Dynamic pid"
+                                    if (AI.standbyMode != (AI.standbyMode = GUI.Toggle(ToggleButtonRect(miscLines, contentWidth), AI.standbyMode, AI.standbyMode ? StringUtils.Localize("#LOC_BDArmory_On") : StringUtils.Localize("#LOC_BDArmory_Off"), AI.standbyMode ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.standbyMode)]);
                                     miscLines += 1.25f;
                                     if (contextTipsEnabled) GUI.Label(ContextLabelRect(miscLines++), StringUtils.Localize("#LOC_BDArmory_AIWindow_Standby_Context"), Label);//"Activate when target in guard range"
 
@@ -1551,7 +1650,7 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                         AI.StoreControlSurfaceSettings(); //Hiding these in misc is probably not the best place to put them, but only so much space on the window header bar
                                     }
                                     miscLines += 1.25f;
-                                    if (AI.Events["RestoreControlSurfaceSettings"].active == true)
+                                    if (AI.Events[nameof(AI.RestoreControlSurfaceSettings)].active == true)
                                     {
                                         GUIStyle restoreStyle = BDArmorySetup.ButtonStyle;
                                         if (GUI.Button(ToggleButtonRect(miscLines, contentWidth), StringUtils.Localize("#LOC_BDArmory_RestoreControlSurfaceSettings"), restoreStyle))
@@ -1622,6 +1721,21 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                         GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_AIWindow_infolink_Pilot_ControlHelp_modeSwitches"), infoLinkStyle, Width(ColumnWidth - (contentMargin * 4) - 20)); //post-stall
                                         GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_AIWindow_infolink_Pilot_ControlHelp_Immelmann"), infoLinkStyle, Width(ColumnWidth - (contentMargin * 4) - 20)); //Immelmann turn angle + bias
                                     }
+                                    if (showSection[Section.Bombing])
+                                    {
+                                        GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_AIWindow_infolink_Pilot_BombingHelp_divebombing"), infoLinkStyle, Width(ColumnWidth - (contentMargin * 4) - 20));
+                                        if (AI.divebombing)
+                                        {
+                                            GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_AIWindow_infolink_Pilot_BombingHelp_divebombing_alt"), infoLinkStyle, Width(ColumnWidth - (contentMargin * 4) - 20));
+                                            GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_AIWindow_infolink_Pilot_BombingHelp_divebombing_angle"), infoLinkStyle, Width(ColumnWidth - (contentMargin * 4) - 20));
+                                        }
+                                        else
+                                        {
+                                            GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_AIWindow_infolink_Pilot_BombingHelp_alt"), infoLinkStyle, Width(ColumnWidth - (contentMargin * 4) - 20));
+                                        }
+                                        GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_AIWindow_infolink_Pilot_BombingHelp_PID"), infoLinkStyle, Width(ColumnWidth - (contentMargin * 4) - 20));
+                                        GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_AIWindow_infolink_Pilot_BombingHelp_Extend"), infoLinkStyle, Width(ColumnWidth - (contentMargin * 4) - 20)); //extend distances
+                                    }
                                     if (showSection[Section.Evasion])
                                     {
                                         GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_AIWindow_EvadeExtend"), BoldLabel, Width(ColumnWidth - (contentMargin * 4) - 20)); //evade header
@@ -1649,6 +1763,15 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                     {
                                         GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_AI_Ramming"), BoldLabel, Width(ColumnWidth - (contentMargin * 4) - 20)); //ramming header
                                         GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_AIWindow_infolink_Pilot_RamHelp"), infoLinkStyle, Width(ColumnWidth - (contentMargin * 4) - 20));// ramming desc
+                                    }
+                                    if (showSection[Section.Waypoints])
+                                    {
+                                        GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_AI_Waypoints"), BoldLabel, Width(ColumnWidth - (contentMargin * 4) - 20)); //waypoints header
+                                        GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_AIWindow_infolink_Pilot_WaypointsHelp_PreRoll"), infoLinkStyle, Width(ColumnWidth - (contentMargin * 4) - 20));
+                                        GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_AIWindow_infolink_Pilot_WaypointsHelp_YawAuthority"), infoLinkStyle, Width(ColumnWidth - (contentMargin * 4) - 20));
+                                        GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_AIWindow_infolink_Pilot_WaypointsHelp_ControlJerkPrevention"), infoLinkStyle, Width(ColumnWidth - (contentMargin * 4) - 20));
+                                        GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_AIWindow_infolink_Pilot_WaypointsHelp_MaxSpeedReduction"), infoLinkStyle, Width(ColumnWidth - (contentMargin * 4) - 20));
+                                        GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_AIWindow_infolink_Pilot_WaypointsHelp_TerrainAvoidance"), infoLinkStyle, Width(ColumnWidth - (contentMargin * 4) - 20));
                                     }
                                     if (showSection[Section.Misc])
                                     {
@@ -1682,12 +1805,10 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                 showSection[Section.Combat] = GUI.Toggle(SubsectionRect(line), showSection[Section.Combat], StringUtils.Localize("#LOC_BDArmory_AIWindow_Combat"), showSection[Section.Combat] ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//"Combat"
 
                                 line += 1.5f;
-                                if (showSection[Section.UpToEleven] != (AI.UpToEleven = GUI.Toggle(SubsectionRect(line), AI.UpToEleven,
+                                // The AI should call BDArmoryAIGUI.Instance.RefreshInputFields(); as part of toggling UpToEleven.
+                                AI.UpToEleven = GUI.Toggle(SubsectionRect(line), AI.UpToEleven,
                                     AI.UpToEleven ? StringUtils.Localize("#LOC_BDArmory_AI_UnclampTuning_enabledText") : StringUtils.Localize("#LOC_BDArmory_AI_UnclampTuning_disabledText"),
-                                    AI.UpToEleven ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))//"Misc"
-                                {
-                                    SetInputFields(activeAIType);
-                                }
+                                    AI.UpToEleven ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);
 
                                 minHeight = contentTop + (line + 1f) * entryHeight + _windowMargin;
                             }
@@ -1713,7 +1834,7 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                     if (Drivertype != (Drivertype = Mathf.RoundToInt(GUI.HorizontalSlider(SettingSliderRect(line++, contentWidth), Drivertype, 0, VehicleMovementTypes.Length - 1))))
                                     {
                                         AI.SurfaceTypeName = VehicleMovementTypes[Drivertype].ToString();
-                                        AI.ChooseOptionsUpdated(null, null);
+                                        AI.UpdateChooseOptionPAW(AI.Fields[nameof(AI.SurfaceTypeName)]);
                                     }
                                     if (contextTipsEnabled)
                                     {
@@ -1774,7 +1895,7 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                         if (broadsideDir != (broadsideDir = Mathf.RoundToInt(GUI.HorizontalSlider(SettingSliderRect(line, contentWidth), broadsideDir, 0, AI.orbitDirections.Length - 1))))
                                         {
                                             AI.SetBroadsideDirection(AI.orbitDirections[broadsideDir]);
-                                            AI.ChooseOptionsUpdated(null, null);
+                                            AI.UpdateChooseOptionPAW(AI.Fields[nameof(AI.OrbitDirectionName)]);
                                         }
                                         GUI.Label(SettinglabelRect(line++), StringUtils.Localize("#LOC_BDArmory_AIWindow_PreferredBroadsideDirection") + $": {AI.OrbitDirectionName}", Label);
                                         if (contextTipsEnabled)
@@ -1782,9 +1903,10 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                             GUI.Label(ContextLabelRect(line++), StringUtils.Localize("#LOC_BDArmory_AIWindow_PreferredBroadsideDirection_Context"), contextLabel);
                                         }
 
-                                        AI.ManeuverRCS = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.ManeuverRCS,
+                                        if (AI.ManeuverRCS != (AI.ManeuverRCS = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.ManeuverRCS,
                                             StringUtils.Localize("#LOC_BDArmory_AIWindow_ManeuverRCS") + " : " + (AI.ManeuverRCS ? StringUtils.Localize("#LOC_BDArmory_AI_ManeuverRCS_enabledText") : StringUtils.Localize("#LOC_BDArmory_AI_ManeuverRCS_disabledText")),
-                                            AI.ManeuverRCS ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);
+                                            AI.ManeuverRCS ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))
+                                            AI.UpdateToggle(AI.Fields[nameof(AI.ManeuverRCS)]);
                                         line += 1.25f;
                                         if (contextTipsEnabled)
                                         {
@@ -1813,9 +1935,10 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                         line = ContentEntry(ContentType.FloatSlider, line, contentWidth, ref AI.WeaveFactor, nameof(AI.WeaveFactor), "WeaveFactor", $"{AI.WeaveFactor:0.0}");
                                         if (AI.SurfaceType == AIUtils.VehicleMovementType.Land)
                                         {
-                                            AI.maintainMinRange = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.maintainMinRange,
+                                            if (AI.maintainMinRange != (AI.maintainMinRange = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.maintainMinRange,
                                                 StringUtils.Localize("#LOC_BDArmory_AIWindow_MaintainEngagementRange") + " : " + (AI.maintainMinRange ? StringUtils.Localize("#LOC_BDArmory_true") : StringUtils.Localize("#LOC_BDArmory_false")),
-                                                AI.maintainMinRange ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//"Maintain Min range"
+                                                AI.maintainMinRange ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))//"Maintain Min range"
+                                                AI.UpdateToggle(AI.Fields[nameof(AI.maintainMinRange)]);
                                             line += 1.25f;
                                             if (contextTipsEnabled)
                                             {
@@ -1823,9 +1946,10 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                             }
                                         }
 
-                                        AI.BroadsideAttack = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.BroadsideAttack,
+                                        if (AI.BroadsideAttack != (AI.BroadsideAttack = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.BroadsideAttack,
                                             StringUtils.Localize("#LOC_BDArmory_AIWindow_BroadsideAttack") + " : " + (AI.BroadsideAttack ? StringUtils.Localize("#LOC_BDArmory_AI_BroadsideAttack_enabledText") : StringUtils.Localize("#LOC_BDArmory_AI_BroadsideAttack_disabledText")),
-                                            AI.BroadsideAttack ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//Broadside Attack"
+                                            AI.BroadsideAttack ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))//Broadside Attack"
+                                            AI.UpdateToggle(AI.Fields[nameof(AI.BroadsideAttack)]);
                                         line += 1.25f;
                                         if (contextTipsEnabled)
                                         {
@@ -1916,12 +2040,10 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                 showSection[Section.Combat] = GUI.Toggle(SubsectionRect(line), showSection[Section.Combat], StringUtils.Localize("#LOC_BDArmory_AIWindow_Combat"), showSection[Section.Combat] ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//"Combat"
 
                                 line += 1.5f;
-                                if (showSection[Section.UpToEleven] != (AI.UpToEleven = GUI.Toggle(SubsectionRect(line), AI.UpToEleven,
+                                // The AI should call BDArmoryAIGUI.Instance.RefreshInputFields(); as part of toggling UpToEleven.
+                                AI.UpToEleven = GUI.Toggle(SubsectionRect(line), AI.UpToEleven,
                                     AI.UpToEleven ? StringUtils.Localize("#LOC_BDArmory_AI_UnclampTuning_enabledText") : StringUtils.Localize("#LOC_BDArmory_AI_UnclampTuning_disabledText"),
-                                    AI.UpToEleven ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))//"Misc"
-                                {
-                                    SetInputFields(activeAIType);
-                                }
+                                    AI.UpToEleven ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);
 
                                 minHeight = contentTop + (line + 1f) * entryHeight + _windowMargin;
                             }
@@ -2000,16 +2122,17 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                     if (broadsideDir != (broadsideDir = Mathf.RoundToInt(GUI.HorizontalSlider(SettingSliderRect(line++, contentWidth), broadsideDir, 0, AI.orbitDirections.Length - 1))))
                                     {
                                         AI.SetBroadsideDirection(AI.orbitDirections[broadsideDir]);
-                                        AI.ChooseOptionsUpdated(null, null);
+                                        AI.UpdateChooseOptionPAW(AI.Fields[nameof(AI.OrbitDirectionName)]);
                                     }
                                     if (contextTipsEnabled)
                                     {
                                         GUI.Label(ContextLabelRect(line++), StringUtils.Localize("#LOC_BDArmory_AIWindow_PreferredBroadsideDirection_Context"), contextLabel);
                                     }
 
-                                    AI.ManeuverRCS = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.ManeuverRCS,
+                                    if (AI.ManeuverRCS != (AI.ManeuverRCS = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.ManeuverRCS,
                                         StringUtils.Localize("#LOC_BDArmory_AIWindow_ManeuverRCS") + " : " + (AI.ManeuverRCS ? StringUtils.Localize("#LOC_BDArmory_AI_ManeuverRCS_enabledText") : StringUtils.Localize("#LOC_BDArmory_AI_ManeuverRCS_disabledText")),
-                                        AI.ManeuverRCS ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);
+                                        AI.ManeuverRCS ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.ManeuverRCS)]);
                                     line += 1.25f;
                                     if (contextTipsEnabled)
                                     {
@@ -2033,9 +2156,10 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                     line = ContentEntry(ContentType.FloatSlider, line, contentWidth, ref AI.MinEngagementRange, nameof(AI.MinEngagementRange), "MinEngagementRange", $"{AI.MinEngagementRange:0}m");
                                     line = ContentEntry(ContentType.FloatSlider, line, contentWidth, ref AI.MaxEngagementRange, nameof(AI.MaxEngagementRange), "MaxEngagementRange", $"{AI.MaxEngagementRange:0}m");
 
-                                    AI.BroadsideAttack = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.BroadsideAttack,
+                                    if (AI.BroadsideAttack != (AI.BroadsideAttack = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.BroadsideAttack,
                                         StringUtils.Localize("#LOC_BDArmory_AIWindow_BroadsideAttack") + " : " + (AI.BroadsideAttack ? StringUtils.Localize("#LOC_BDArmory_AI_BroadsideAttack_enabledText") : StringUtils.Localize("#LOC_BDArmory_AI_BroadsideAttack_disabledText")),
-                                        AI.BroadsideAttack ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);
+                                        AI.BroadsideAttack ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.BroadsideAttack)]);
                                     line += 1.25f;
                                     if (contextTipsEnabled)
                                     {
@@ -2122,7 +2246,7 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                     if (pidMode != (pidMode = Mathf.RoundToInt(GUI.HorizontalSlider(SettingSliderRect(line++, contentWidth), pidMode, 0, PIDModeTypes.Length - 1))))
                                     {
                                         AI.pidMode = PIDModeTypes[pidMode].ToString();
-                                        AI.ChooseOptionsUpdated(null, null);
+                                        AI.UpdateChooseOptionPAW(AI.Fields[nameof(AI.pidMode)]);
                                     }
                                     line = ContentEntry(ContentType.FloatSlider, line, contentWidth, ref AI.steerMult, nameof(AI.steerMult), "SteerPower", $"{AI.steerMult:0.0}", true);
                                     line = ContentEntry(ContentType.FloatSlider, line, contentWidth, ref AI.steerKiAdjust, nameof(AI.steerKiAdjust), "SteerKi", $"{AI.steerKiAdjust:0.00}", true);
@@ -2141,9 +2265,12 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                     GUI.BeginGroup(new Rect(contentBorder, contentHeight + line * entryHeight, contentWidth, sectionHeight * entryHeight), GUIContent.none, BDArmorySetup.SelectedButtonStyle);
                                     line += 0.25f;
 
-                                    AI.BroadsideAttack = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.BroadsideAttack,
-                                    StringUtils.Localize("#LOC_BDArmory_AIWindow_BroadsideAttack") + " : " + (AI.BroadsideAttack ? StringUtils.Localize("#LOC_BDArmory_AI_BroadsideAttack_enabledText") : StringUtils.Localize("#LOC_BDArmory_AI_BroadsideAttack_disabledText")),
-                                    AI.BroadsideAttack ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//Broadside Attack"
+                                    if (AI.BroadsideAttack != (AI.BroadsideAttack = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.BroadsideAttack,
+                                        StringUtils.Localize("#LOC_BDArmory_AIWindow_BroadsideAttack") + " : " + (AI.BroadsideAttack ? StringUtils.Localize("#LOC_BDArmory_AI_BroadsideAttack_enabledText") : StringUtils.Localize("#LOC_BDArmory_AI_BroadsideAttack_disabledText")),
+                                        AI.BroadsideAttack ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle))) //Broadside Attack"
+                                    {
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.BroadsideAttack)]);
+                                    }
                                     line += 1.25f;
                                     if (contextTipsEnabled)
                                     {
@@ -2154,7 +2281,7 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                     if (rollTowards != (rollTowards = Mathf.RoundToInt(GUI.HorizontalSlider(SettingSliderRect(line++, contentWidth), rollTowards, 0, RollModeTypes.Length - 1))))
                                     {
                                         AI.rollTowards = RollModeTypes[rollTowards].ToString();
-                                        AI.ChooseOptionsUpdated(null, null);
+                                        AI.UpdateChooseOptionPAW(AI.Fields[nameof(AI.rollTowards)]);
                                     }
 
                                     var oldMinEngagementRange = AI.MinEngagementRange;
@@ -2175,8 +2302,9 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                         field.SetCurrentValue(AI.MinEngagementRange);
                                     }
 
-                                    AI.allowRamming = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.allowRamming,
-                                        StringUtils.Localize("#LOC_BDArmory_AI_AllowRamming"), AI.allowRamming ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);//"Allow Ramming"
+                                    if (AI.allowRamming != (AI.allowRamming = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.allowRamming,
+                                        StringUtils.Localize("#LOC_BDArmory_AI_AllowRamming"), AI.allowRamming ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))//"Allow Ramming"
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.allowRamming)]);
                                     line += 1.25f;
 
                                     GUI.EndGroup();
@@ -2235,45 +2363,50 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                     GUI.BeginGroup(new Rect(contentBorder, contentHeight + line * entryHeight, contentWidth, sectionHeight * entryHeight), GUIContent.none, BDArmorySetup.SelectedButtonStyle);
                                     line += 0.25f;
 
-                                    AI.FiringRCS = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.FiringRCS,
+                                    if (AI.FiringRCS != (AI.FiringRCS = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.FiringRCS,
                                         StringUtils.Localize("#LOC_BDArmory_AIWindow_FiringRCS") + " : " + (AI.FiringRCS ? StringUtils.Localize("#LOC_BDArmory_AI_FiringRCS_enabledText") : StringUtils.Localize("#LOC_BDArmory_AI_FiringRCS_disabledText")),
-                                        AI.FiringRCS ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);
+                                        AI.FiringRCS ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.FiringRCS)]);
                                     line += 1.25f;
                                     if (contextTipsEnabled)
                                     {
                                         GUI.Label(ContextLabelRect(line++), StringUtils.Localize("#LOC_BDArmory_AIWindow_FiringRCS_Context"), contextLabel);
                                     }
 
-                                    AI.ManeuverRCS = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.ManeuverRCS,
+                                    if (AI.ManeuverRCS != (AI.ManeuverRCS = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.ManeuverRCS,
                                         StringUtils.Localize("#LOC_BDArmory_AIWindow_ManeuverRCS") + " : " + (AI.ManeuverRCS ? StringUtils.Localize("#LOC_BDArmory_AI_ManeuverRCS_enabledText") : StringUtils.Localize("#LOC_BDArmory_AI_ManeuverRCS_disabledText")),
-                                        AI.ManeuverRCS ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);
+                                        AI.ManeuverRCS ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.ManeuverRCS)]);
                                     line += 1.25f;
                                     if (contextTipsEnabled)
                                     {
                                         GUI.Label(ContextLabelRect(line++), StringUtils.Localize("#LOC_BDArmory_AIWindow_ManeuverRCS_Context"), contextLabel);
                                     }
 
-                                    AI.ReverseThrust = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.ReverseThrust,
+                                    if (AI.ReverseThrust != (AI.ReverseThrust = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.ReverseThrust,
                                         StringUtils.Localize("#LOC_BDArmory_AIWindow_ReverseEngines") + " : " + (AI.ReverseThrust ? StringUtils.Localize("#LOC_BDArmory_Enabled") : StringUtils.Localize("#LOC_BDArmory_Disabled")),
-                                        AI.ReverseThrust ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);
+                                        AI.ReverseThrust ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.ReverseThrust)]);
                                     line += 1.25f;
                                     if (contextTipsEnabled)
                                     {
                                         GUI.Label(ContextLabelRect(line++), StringUtils.Localize("#LOC_BDArmory_AIWindow_ReverseEngines_Context"), contextLabel);
                                     }
 
-                                    AI.EngineRCSRotation = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.EngineRCSRotation,
+                                    if (AI.EngineRCSRotation != (AI.EngineRCSRotation = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.EngineRCSRotation,
                                         StringUtils.Localize("#LOC_BDArmory_AIWindow_EngineRCSRotation") + " : " + (AI.EngineRCSRotation ? StringUtils.Localize("#LOC_BDArmory_Enabled") : StringUtils.Localize("#LOC_BDArmory_Disabled")),
-                                        AI.EngineRCSRotation ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);
+                                        AI.EngineRCSRotation ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.EngineRCSRotation)]);
                                     line += 1.25f;
                                     if (contextTipsEnabled)
                                     {
                                         GUI.Label(ContextLabelRect(line++), StringUtils.Localize("#LOC_BDArmory_AIWindow_EngineRCSRotation_Context"), contextLabel);
                                     }
 
-                                    AI.EngineRCSTranslation = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.EngineRCSTranslation,
+                                    if (AI.EngineRCSTranslation != (AI.EngineRCSTranslation = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.EngineRCSTranslation,
                                         StringUtils.Localize("#LOC_BDArmory_AIWindow_EngineRCSTranslation") + " : " + (AI.EngineRCSTranslation ? StringUtils.Localize("#LOC_BDArmory_Enabled") : StringUtils.Localize("#LOC_BDArmory_Disabled")),
-                                        AI.EngineRCSTranslation ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);
+                                        AI.EngineRCSTranslation ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.EngineRCSTranslation)]);
                                     line += 1.25f;
                                     if (contextTipsEnabled)
                                     {
@@ -2298,25 +2431,28 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                                     line = ContentEntry(ContentType.FloatSlider, line, contentWidth, ref AI.evasionTimeThreshold, nameof(AI.evasionTimeThreshold), "EvasionTimeThreshold", $"{AI.evasionTimeThreshold:0.0}s");
                                     line = ContentEntry(ContentType.FloatSlider, line, contentWidth, ref AI.evasionErraticness, nameof(AI.evasionErraticness), "EvasionErraticness", $"{AI.evasionErraticness:0.00}");
                                     line = ContentEntry(ContentType.SemiLogSlider, line, contentWidth, ref AI.evasionMinRangeThreshold, nameof(AI.evasionMinRangeThreshold), "EvasionMinRangeThreshold", AI.evasionMinRangeThreshold < 1000 ? $"{AI.evasionMinRangeThreshold:0}m" : $"{AI.evasionMinRangeThreshold / 1000:0}km");
-                                    AI.evasionRCS = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.evasionRCS,
+                                    if (AI.evasionRCS != (AI.evasionRCS = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.evasionRCS,
                                         StringUtils.Localize("#LOC_BDArmory_AIWindow_EvasionRCS") + " : " + (AI.evasionRCS ? StringUtils.Localize("#LOC_BDArmory_Enabled") : StringUtils.Localize("#LOC_BDArmory_Disabled")),
-                                        AI.evasionRCS ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);
+                                        AI.evasionRCS ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.evasionRCS)]);
                                     line += 1.25f;
                                     if (contextTipsEnabled)
                                     {
                                         GUI.Label(ContextLabelRect(line++), StringUtils.Localize("#LOC_BDArmory_AIWindow_EvasionRCS_Context"), contextLabel);
                                     }
 
-                                    AI.evasionEngines = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.evasionEngines,
+                                    if (AI.evasionEngines != (AI.evasionEngines = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.evasionEngines,
                                         StringUtils.Localize("#LOC_BDArmory_AIWindow_EvasionEngines") + " : " + (AI.evasionEngines ? StringUtils.Localize("#LOC_BDArmory_Enabled") : StringUtils.Localize("#LOC_BDArmory_Disabled")),
-                                        AI.evasionEngines ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);
+                                        AI.evasionEngines ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.evasionEngines)]);
                                     line += 1.25f;
                                     if (contextTipsEnabled)
                                     {
                                         GUI.Label(ContextLabelRect(line++), StringUtils.Localize("#LOC_BDArmory_AIWindow_EvasionEngines_Context"), contextLabel);
                                     }
 
-                                    AI.evasionIgnoreMyTargetTargetingMe = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.evasionIgnoreMyTargetTargetingMe, StringUtils.Localize("#LOC_BDArmory_AI_EvasionIgnoreMyTargetTargetingMe"), AI.evasionIgnoreMyTargetTargetingMe ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle);
+                                    if (AI.evasionIgnoreMyTargetTargetingMe != (AI.evasionIgnoreMyTargetTargetingMe = GUI.Toggle(ToggleButtonRect(line, contentWidth), AI.evasionIgnoreMyTargetTargetingMe, StringUtils.Localize("#LOC_BDArmory_AI_EvasionIgnoreMyTargetTargetingMe"), AI.evasionIgnoreMyTargetTargetingMe ? BDArmorySetup.SelectedButtonStyle : BDArmorySetup.ButtonStyle)))
+                                        AI.UpdateToggle(AI.Fields[nameof(AI.evasionIgnoreMyTargetTargetingMe)]);
                                     line += 1.25f;
 
                                     #region Craft Avoidance
@@ -2378,7 +2514,7 @@ StringUtils.Localize("#LOC_BDArmory_AIWindow_DiveBomb"), AI.divebombing ? BDArmo
                     autoResizingWindow = false;
                 }
             }
-            else GUI.DragWindow();
+            else GUIUtils.DragWindow();
 
             if (Event.current.type == EventType.Repaint)
             {

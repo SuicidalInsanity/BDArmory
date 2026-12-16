@@ -5,6 +5,7 @@ using BDArmory.Modules;
 using BDArmory.Settings;
 using BDArmory.UI;
 using BDArmory.Utils;
+using BDArmory.Weapons.Missiles;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -14,7 +15,7 @@ using UnityEngine;
 
 namespace BDArmory.Damage
 {
-    public class HitpointTracker : PartModule, IPartMassModifier, IPartCostModifier
+    public class HitpointTracker : BDAPartModule, IPartMassModifier, IPartCostModifier
     {
         #region KSP Fields
         public float GetModuleMass(float baseMass, ModifierStagingSituation situation) => armorMass + HullMassAdjust;
@@ -88,16 +89,14 @@ namespace BDArmory.Damage
         private ArmorInfo armorInfo;
         private HullInfo hullInfo;
 
-        private bool armorReset = false;
-
         [KSPField(isPersistant = true)]
         public float maxHitPoints = -1f;
 
         [KSPField(isPersistant = true)]
         public float ArmorThickness = -1f;
 
-        [KSPField(isPersistant = true)]
-        public bool ArmorSet;
+        //[KSPField(isPersistant = false)]
+        public bool ArmorSet = false;
 
         [KSPField(isPersistant = true)]
         public string ExplodeMode = "Never";
@@ -159,7 +158,7 @@ namespace BDArmory.Damage
         //Part vars
         private float partMass = 0f;
         public Vector3 partSize;
-        [KSPField(isPersistant = true)]
+        [KSPField(isPersistant = false)]
         public float maxSupportedArmor = -1; //upper cap on armor per part, overridable in MM/.cfg
         [KSPField(isPersistant = true)]
         public float armorVolume = -1;
@@ -290,17 +289,17 @@ namespace BDArmory.Damage
                 //Add Hitpoints
                 if (!ArmorPanel)
                 {
-                    UI_ProgressBar damageFieldFlight = (UI_ProgressBar)Fields["Hitpoints"].uiControlFlight;
+                    UI_ProgressBar damageFieldFlight = (UI_ProgressBar)Fields[nameof(Hitpoints)].uiControlFlight;
                     damageFieldFlight.maxValue = maxHitPoints_;
                     damageFieldFlight.minValue = 0f;
-                    UI_ProgressBar damageFieldEditor = (UI_ProgressBar)Fields["Hitpoints"].uiControlEditor;
+                    UI_ProgressBar damageFieldEditor = (UI_ProgressBar)Fields[nameof(Hitpoints)].uiControlEditor;
                     damageFieldEditor.maxValue = maxHitPoints_;
                     damageFieldEditor.minValue = 0f;
                 }
                 else
                 {
-                    Fields["Hitpoints"].guiActive = false;
-                    Fields["Hitpoints"].guiActiveEditor = false;
+                    Fields[nameof(Hitpoints)].guiActive = false;
+                    Fields[nameof(Hitpoints)].guiActiveEditor = false;
                 }
                 Hitpoints = maxHitPoints_;
                 if (!ArmorSet) overrideArmorSetFromConfig();
@@ -309,9 +308,7 @@ namespace BDArmory.Damage
                     maxSupportedArmor = Mathf.Min(BDArmorySettings.MAX_ARMOR_LIMIT, maxSupportedArmor);
                     Armor = Mathf.Min(Armor, maxSupportedArmor);
                 }
-
                 previousHitpoints = maxHitPoints_;
-                part.RefreshAssociatedWindows();
                 return true;
             }
             else
@@ -361,7 +358,7 @@ namespace BDArmory.Damage
             }
             if (HullTypeNum < 1 || HullTypeNum > HullInfo.materialNames.Count)
             {
-                Debug.LogWarning($"[BDArmory.HitpointTracker]: Invalid HullTypeNum found on {part.partInfo.name} on {part.vessel.vesselName}. Resetting to Aluminium.");
+                Debug.LogWarning($"[BDArmory.HitpointTracker]: Invalid HullTypeNum found on {part.partInfo.name} on {(HighLogic.LoadedSceneIsFlight ? part.vessel.vesselName : EditorLogic.fetch.ship.shipName)}. Resetting to Aluminium.");
                 HullTypeNum = 2; // Invalid hull type number, revert to default Aluminium
             }
             if (SelectedArmorType == "Legacy Armor")
@@ -389,7 +386,6 @@ namespace BDArmory.Damage
                     HullTypeNum = HullInfo.materials.FindIndex(t => t.name == "Aluminium") + 1;
                 }
                 SetHullMass();
-                part.RefreshAssociatedWindows();
             }
             if (HighLogic.LoadedSceneIsFlight || HighLogic.LoadedSceneIsEditor)
             {
@@ -398,7 +394,7 @@ namespace BDArmory.Damage
                 {
                     armorCount++;
                 }
-                UI_FloatRange ATrangeEditor = (UI_FloatRange)Fields["ArmorTypeNum"].uiControlEditor;
+                UI_FloatRange ATrangeEditor = (UI_FloatRange)Fields[nameof(ArmorTypeNum)].uiControlEditor;
                 ATrangeEditor.onFieldChanged = ArmorModified;
                 ATrangeEditor.maxValue = (float)armorCount;
                 int hullCount = 0;
@@ -406,48 +402,48 @@ namespace BDArmory.Damage
                 {
                     hullCount++;
                 }
-                UI_FloatRange HTrangeEditor = (UI_FloatRange)Fields["HullTypeNum"].uiControlEditor;
+                UI_FloatRange HTrangeEditor = (UI_FloatRange)Fields[nameof(HullTypeNum)].uiControlEditor;
                 HTrangeEditor.onFieldChanged = HullModified;
                 HTrangeEditor.maxValue = (float)hullCount;
                 if (ProjectileUtils.IsIgnoredPart(this.part))
                 {
                     isAI = true;
-                    Fields["ArmorTypeNum"].guiActiveEditor = false;
-                    Fields["guiArmorTypeString"].guiActiveEditor = false;
-                    Fields["guiArmorTypeString"].guiActive = false;
-                    Fields["guiHullTypeString"].guiActiveEditor = false;
-                    Fields["guiHullTypeString"].guiActive = false;
-                    Fields["armorCost"].guiActiveEditor = false;
-                    Fields["armorMass"].guiActiveEditor = false;
-                    //UI_ProgressBar Armorleft = (UI_ProgressBar)Fields["ArmorRemaining"].uiControlFlight;
+                    Fields[nameof(ArmorTypeNum)].guiActiveEditor = false;
+                    Fields[nameof(guiArmorTypeString)].guiActiveEditor = false;
+                    Fields[nameof(guiArmorTypeString)].guiActive = false;
+                    Fields[nameof(guiHullTypeString)].guiActiveEditor = false;
+                    Fields[nameof(guiHullTypeString)].guiActive = false;
+                    Fields[nameof(armorCost)].guiActiveEditor = false;
+                    Fields[nameof(armorMass)].guiActiveEditor = false;
+                    //UI_ProgressBar Armorleft = (UI_ProgressBar)Fields[nameof(ArmorRemaining)].uiControlFlight;
                     //Armorleft.scene = UI_Scene.None;
                 }
                 if (part.Modules.Contains("ModuleReactiveArmor"))
                 {
-                    Fields["Armor"].guiActiveEditor = false;
-                    Fields["ArmorTypeNum"].guiActiveEditor = false;
-                    Fields["armorCost"].guiActiveEditor = false;
-                    Fields["armorMass"].guiActiveEditor = false;
+                    Fields[nameof(Armor)].guiActiveEditor = false;
+                    Fields[nameof(ArmorTypeNum)].guiActiveEditor = false;
+                    Fields[nameof(armorCost)].guiActiveEditor = false;
+                    Fields[nameof(armorMass)].guiActiveEditor = false;
                 }
                 if (part.IsMissile())
                 {
-                    Fields["ArmorTypeNum"].guiActiveEditor = false;
-                    Fields["guiArmorTypeString"].guiActiveEditor = false;
-                    Fields["armorCost"].guiActiveEditor = false;
-                    Fields["armorMass"].guiActiveEditor = false;
+                    Fields[nameof(ArmorTypeNum)].guiActiveEditor = false;
+                    Fields[nameof(guiArmorTypeString)].guiActiveEditor = false;
+                    Fields[nameof(armorCost)].guiActiveEditor = false;
+                    Fields[nameof(armorMass)].guiActiveEditor = false;
                 }
                 if (isAI || part.IsMissile())
                 {
-                    Fields["ArmorTypeNum"].guiActiveEditor = false;
+                    Fields[nameof(ArmorTypeNum)].guiActiveEditor = false;
                     ATrangeEditor.maxValue = 1;
                 }
                 if (BDArmorySettings.LEGACY_ARMOR || BDArmorySettings.RESET_ARMOUR)
                 {
-                    Fields["ArmorTypeNum"].guiActiveEditor = false;
-                    Fields["guiArmorTypeString"].guiActiveEditor = false;
-                    Fields["guiArmorTypeString"].guiActive = false;
-                    Fields["armorCost"].guiActiveEditor = false;
-                    Fields["armorMass"].guiActiveEditor = false;
+                    Fields[nameof(ArmorTypeNum)].guiActiveEditor = false;
+                    Fields[nameof(guiArmorTypeString)].guiActiveEditor = false;
+                    Fields[nameof(guiArmorTypeString)].guiActive = false;
+                    Fields[nameof(armorCost)].guiActiveEditor = false;
+                    Fields[nameof(armorMass)].guiActiveEditor = false;
                     ATrangeEditor.maxValue = 1;
                 }
 
@@ -457,10 +453,10 @@ namespace BDArmory.Damage
                     HullTypeNum = HullInfo.materials.FindIndex(t => t.name == "Aluminium") + 1;
                     HTrangeEditor.minValue = HullTypeNum;
                     HTrangeEditor.maxValue = HullTypeNum;
-                    Fields["HullTypeNum"].guiActiveEditor = false;
-                    Fields["HullTypeNum"].guiActive = false;
-                    Fields["guiHullTypeString"].guiActiveEditor = false;
-                    Fields["guiHullTypeString"].guiActive = false;
+                    Fields[nameof(HullTypeNum)].guiActiveEditor = false;
+                    Fields[nameof(HullTypeNum)].guiActive = false;
+                    Fields[nameof(guiHullTypeString)].guiActiveEditor = false;
+                    Fields[nameof(guiHullTypeString)].guiActive = false;
                     IgnoreForArmorSetup = true;
                     SetHullMass();
                 }
@@ -475,11 +471,11 @@ namespace BDArmory.Damage
                 else
                 {
                     if (Armor < 0) Armor = ArmorThickness; //10 for parts, 2 for missiles, from ln 347
-                    Fields["Armor"].guiActiveEditor = false;
-                    Fields["guiArmorTypeString"].guiActiveEditor = false;
-                    Fields["guiArmorTypeString"].guiActive = false;
-                    Fields["armorCost"].guiActiveEditor = false;
-                    Fields["armorMass"].guiActiveEditor = false;
+                    Fields[nameof(Armor)].guiActiveEditor = false;
+                    Fields[nameof(guiArmorTypeString)].guiActiveEditor = false;
+                    Fields[nameof(guiArmorTypeString)].guiActive = false;
+                    Fields[nameof(armorCost)].guiActiveEditor = false;
+                    Fields[nameof(armorMass)].guiActiveEditor = false;
                 }
             }
             GameEvents.onPartDie.Add(OnPartDie);
@@ -546,6 +542,7 @@ namespace BDArmory.Damage
                 else
                     sizeAdjust = 0.5f; //armor on one side, otherwise will have armor thickness on both sides of the panel, nonsensical + double weight
             }
+            if (BDArmorySettings.DEBUG_HP) Debug.Log("[BDArmory.HitpointTracker]: part size is (X: " + partSize.x + ";, Y: " + partSize.y + "; Z: " + partSize.z);
             if (armorVolume < 0 || HighLogic.LoadedSceneIsEditor && (isProcPart || tweakscaled)) //make this persistant to get around differences in part bounds between SPH/Flight. Also reset if in editor and a procpart to account for resizing
             {
                 armorVolume =  // thickness * armor mass; moving it to Start since it only needs to be calc'd once
@@ -554,7 +551,6 @@ namespace BDArmory.Damage
                 {
                     armorVolume *= 0.63f; //part bounds dimensions when calced in Flight are consistantly 1.6-1.7x larger than correct SPH dimensions. Won't be exact, but good enough for legacy craft support
                 }
-                if (BDArmorySettings.DEBUG_HP) Debug.Log("[BDArmory.HitpointTracker]: part size is (X: " + partSize.x + ";, Y: " + partSize.y + "; Z: " + partSize.z);
                 if (BDArmorySettings.DEBUG_HP) Debug.Log("[BDArmory.HitpointTracker]: size adjust mult: " + sizeAdjust + "; part srf area: " + armorVolume);
             }
         }
@@ -689,21 +685,31 @@ namespace BDArmory.Damage
             }
         }
 
-        private void UpdatePartMass(ref float Safetymass)
+        private void UpdatePartMass(ref float safetyMass, ref float missileMass, ref float ammoMass)
         {
-            if (isProcWing || isProcPart || isProcWheel || isVariantPart)
+            if (safetyMass < 0)
             {
-                if (Safetymass < 0)
-                {
-                    var SST = part.GetComponent<ModuleSelfSealingTank>();
-                    if (SST != null)
-                    { Safetymass = SST.FBmass + SST.FISmass; }
-                    else Safetymass = 0;
-                }
+                var SST = part.GetComponent<ModuleSelfSealingTank>();
+                if (SST != null)
+                { safetyMass = SST.FBmass + SST.FISmass; }
+                else safetyMass = 0;
             }
-            else if (Safetymass < 0) Safetymass = 0;
+            if (missileMass < 0)
+            {
+                var mm = part.GetComponent<ModuleMissileMagazine>();
+                if (mm != null)
+                { missileMass = mm.MissileMass; }
+                else missileMass = 0;
+            }
+            if (ammoMass < 0)
+            {
+                var am = part.GetComponent<ModuleAmmoMagazine>();
+                if (am != null)
+                { ammoMass = am.BinMass; }
+                else ammoMass = 0;
+            }
             part.UpdateMass(); // Make sure the mass modifiers are accounted for when updating partMass.
-            partMass = part.mass - armorMass - HullMassAdjust - Safetymass;
+            partMass = part.mass - armorMass - HullMassAdjust - safetyMass - missileMass - ammoMass;
         }
 
         #region HeartBleed
@@ -751,17 +757,16 @@ namespace BDArmory.Damage
             HPMode = !HPMode;
             if (!HPMode)
             {
-                Events["ToggleHPOption"].guiName = StringUtils.Localize("Revert to Legacy HP calc");
+                Events[nameof(ToggleHPOption)].guiName = StringUtils.Localize("Revert to Legacy HP calc");
                 maxHitPoints = oldmaxHitpoints;
             }
             else
             {
-                Events["ToggleHPOption"].guiName = StringUtils.Localize("Test Refactored Calc");
+                Events[nameof(ToggleHPOption)].guiName = StringUtils.Localize("Test Refactored Calc");
                 oldmaxHitpoints = maxHitPoints;
                 maxHitPoints = -1;
             }
             SetupPrefab();
-            GUIUtils.RefreshAssociatedWindows(part);
         }
         */
         public float CalculateTotalHitpoints()
@@ -907,8 +912,8 @@ namespace BDArmory.Damage
                         }
                         if (isProcPart || isProcWheel || isVariantPart)
                         {
-                            structuralVolume = armorVolume * Mathf.PI / 6f * 0.1f; // Box area * sphere/cube ratio * 10cm. We use sphere/cube ratio to get similar results as part.GetAverageBoundSize().
-                            density = (partMass * 1000f) / structuralVolume;
+                            //structuralVolume = armorVolume * Mathf.PI / 6f * 0.1f; // Box area * sphere/cube ratio * 10cm. We use sphere/cube ratio to get similar results as part.GetAverageBoundSize().
+                            //density = (partMass * 1000f) / structuralVolume;
                             //if (density > 1e5f || density < 10)
                             if (density > 1e5f || density < 145) //this should cause HP clamping for hollow parts when they reach stock Struct tube thickness or therabouts
                             {
@@ -919,7 +924,16 @@ namespace BDArmory.Damage
                             density = Mathf.Clamp(density, 250, 10000);
                             structuralMass = density * structuralVolume;
                             //might instead need to grab Procpart mass/size vars via reflection
-                            hitpoints = (structuralMass * hitpointMultiplier * 0.333f) * (isProcWheel ? 2.6f : 5.2f);
+                            //how do we determine the difference between a part variant that's a tex change and a model change?
+                            //stock variant parts (rover core, tanks, etc)/proparts
+                            //capsules don't need HP mod, default structVol calc doesn't need HP mult
+                            //variant panels need? HP mod, default structVol calc doesn't need HP mult
+                            //mk1 LFO tanks don't need HP mult, default structVol calc don't need HP mult
+                            //procParts need HP mult, default structVol calc doesn't need HP mult
+                            //looks like base structural volume calc works for procparts, stock variants; testing vs KF wheels looks like a 2.6x mult is still warranted.
+                            //Debug.Log($"part {part.partInfo.title} structVol {structuralVolume}; baseHP {(structuralMass * hitpointMultiplier * 0.333f):F2}; modHP: {((structuralMass * hitpointMultiplier * 0.333f) * (isProcWheel ? 2.6f : 5.2f)):F2}");
+                            //hitpoints = (structuralMass * hitpointMultiplier * 0.333f) * (isProcWheel ? 2.6f : 5.2f);
+                            hitpoints = (structuralMass * hitpointMultiplier * 0.333f) * (isProcWheel ? 2.6f : 1);
                         }
                         if (clampHP)
                         {
@@ -1051,13 +1065,13 @@ namespace BDArmory.Damage
 
         public float GetMaxArmor()
         {
-            UI_FloatRange armorField = (UI_FloatRange)Fields["Armor"].uiControlEditor;
+            UI_FloatRange armorField = (UI_FloatRange)Fields[nameof(Armor)].uiControlEditor;
             return armorField.maxValue;
         }
 
         public float GetMaxHitpoints()
         {
-            UI_ProgressBar hitpointField = (UI_ProgressBar)Fields["Hitpoints"].uiControlEditor;
+            UI_ProgressBar hitpointField = (UI_ProgressBar)Fields[nameof(Hitpoints)].uiControlEditor;
             return hitpointField.maxValue;
         }
 
@@ -1185,6 +1199,11 @@ namespace BDArmory.Damage
                     Armor = ArmorThickness;//set Armor amount to .cfg value
                                            //See also ln 1183-1186
             }
+
+            if (BDArmorySettings.DEBUG_ARMOR)
+            {
+                Debug.Log($"[ARMOR] max supported armor precalc for {part.name} is {maxSupportedArmor}");
+            }
             if (maxSupportedArmor < 0) //hasn't been set in cfg
             {
                 if (part.IsAero())
@@ -1196,33 +1215,33 @@ namespace BDArmory.Damage
                 }
                 else
                 {
-                    maxSupportedArmor = ((Mathf.Min(partSize.x, partSize.y, partSize.z) / 20) * 1000); //~62mm for Size1, 125mm for S2, 185mm for S3
-                    maxSupportedArmor /= 5;
+                    maxSupportedArmor = ((Mathf.Min(partSize.x, partSize.y, partSize.z) / 20f) * 1000f); //~62mm for Size1, 125mm for S2, 185mm for S3
+                    maxSupportedArmor /= 5f;
                     maxSupportedArmor = Mathf.Round(maxSupportedArmor);
-                    maxSupportedArmor *= 5;
+                    maxSupportedArmor *= 5f;
                 }
                 if (ArmorThickness > 10 && ArmorThickness > maxSupportedArmor)//part has custom armor value, use that
                 {
                     maxSupportedArmor = ArmorThickness;
                 }
             }
+
             if (BDArmorySettings.MAX_ARMOR_LIMIT >= 0)
             {
                 maxSupportedArmor = Mathf.Min(BDArmorySettings.MAX_ARMOR_LIMIT, maxSupportedArmor);
             }
             if (BDArmorySettings.DEBUG_ARMOR)
             {
-                Debug.Log("[ARMOR] max supported armor for " + part.name + " is " + maxSupportedArmor);
+                Debug.Log($"[ARMOR] max supported armor for {part.name} is {maxSupportedArmor}{(part.IsAero() ? $", part is aero, isProcWing: {isProcWing}" : $", partSize: {partSize}, min: {Mathf.Min(partSize.x, partSize.y, partSize.z)}")}");
             }
             //if maxSupportedArmor > 0 && < armorThickness, that's entirely the fault of the MM patcher
-            /*UI_FloatRange armorFieldFlight = (UI_FloatRange)Fields["Armor"].uiControlFlight;
+            /*UI_FloatRange armorFieldFlight = (UI_FloatRange)Fields[nameof(Armor)].uiControlFlight;
             armorFieldFlight.minValue = 0f;
             armorFieldFlight.maxValue = maxSupportedArmor;*/
-            UI_FloatRange armorFieldEditor = (UI_FloatRange)Fields["Armor"].uiControlEditor;
+            UI_FloatRange armorFieldEditor = (UI_FloatRange)Fields[nameof(Armor)].uiControlEditor;
             armorFieldEditor.maxValue = maxSupportedArmor;
             armorFieldEditor.minValue = 1f;
             armorFieldEditor.onFieldChanged = ArmorModified;
-            part.RefreshAssociatedWindows();
         }
 
         public void ArmorSetup(BaseField field, object obj)
@@ -1238,12 +1257,13 @@ namespace BDArmory.Damage
                 {
                     ArmorTypeNum = ArmorInfo.armors.FindIndex(t => t.name == "None") + 1;
                 }
+                if (ArmorTypeNum < 1) ArmorTypeNum = 1; // Safety fallback in case the above doesn't work or someone has set the value to 0. Otherwise, the following throws an index exception.
                 armorInfo = ArmorInfo.armors[ArmorInfo.armorNames[(int)ArmorTypeNum - 1]]; //what does this return if armorname cannot be found (mod armor removed/not present in install?)
 
                 //if (SelectedArmorType != ArmorInfo.armorNames[(int)ArmorTypeNum - 1]) //armor selection overridden by Editor widget
                 //{
                 //	armorInfo = ArmorInfo.armors[SelectedArmorType];
-                //    ArmorTypeNum = ArmorInfo.armors.FindIndex(t => t.name == SelectedArmorType); //adjust part's current armor setting to match
+                //    ArmorTypeNum = ArmorInfo.armors.FindIndex(t => t.name == SelectedArmorType) + 1; //adjust part's current armor setting to match
                 //}
                 guiArmorTypeString = string.IsNullOrEmpty(armorInfo.localizedName) ? armorInfo.name : StringUtils.Localize(armorInfo.localizedName);
                 SelectedArmorType = armorInfo.name;
@@ -1319,7 +1339,7 @@ namespace BDArmory.Damage
                 Armor = part.IsMissile() ? 2 : 10;
                 if (ArmorPanel)
                 {
-                    ArmorTypeNum = ArmorInfo.armors.FindIndex(t => t.name == "Steel") + 1;
+                    ArmorTypeNum = ArmorInfo.armors.FindIndex(t => t.name == "Mild Steel") + 1;
                     Armor = 25;
                     Density = 7850;
                     Diffusivity = 48.5f;
@@ -1338,11 +1358,11 @@ namespace BDArmory.Damage
                 }
                 else
                 {
-                    Fields["Armor"].guiActiveEditor = false;
-                    Fields["guiArmorTypeString"].guiActiveEditor = false;
-                    Fields["guiArmorTypeString"].guiActive = false;
-                    Fields["armorCost"].guiActiveEditor = false;
-                    Fields["armorMass"].guiActiveEditor = false;
+                    Fields[nameof(Armor)].guiActiveEditor = false;
+                    Fields[nameof(guiArmorTypeString)].guiActiveEditor = false;
+                    Fields[nameof(guiArmorTypeString)].guiActive = false;
+                    Fields[nameof(armorCost)].guiActiveEditor = false;
+                    Fields[nameof(armorMass)].guiActiveEditor = false;
                 }
                 if (BDArmorySettings.DEBUG_ARMOR)
                 {
@@ -1382,7 +1402,6 @@ namespace BDArmory.Damage
             totalArmorQty = armorMass; //grabbing a copy of unmodified armorMAss so it can be used in armorMass' place for armor reduction without having to un/re-modify the mass before and after armor hits
             StartingArmorQty = totalArmorQty;
             armorMass *= BDArmorySettings.ARMOR_MASS_MOD;
-            //part.RefreshAssociatedWindows(); //having this fire every time a change happens prevents sliders from being used. Add delay timer?
             if (OldArmorType != ArmorTypeNum || !Mathf.Approximately(oldArmorMass, armorMass))
             {
                 if (BDArmorySettings.DEBUG_ARMOR || BDArmorySettings.DEBUG_HP) Debug.Log($"[BDArmory.HitpointTracker]: {part.name} updated armour mass {oldArmorMass}->{armorMass} or type {OldArmorType}->{ArmorTypeNum} at time {Time.time}");
@@ -1400,20 +1419,19 @@ namespace BDArmory.Damage
             if (ArmorTypeNum != (ArmorInfo.armors.FindIndex(t => t.name == "None") + 1) || ArmorPanel)
             {
                 /*
-                UI_FloatRange armorFieldFlight = (UI_FloatRange)Fields["Armor"].uiControlFlight;
+                UI_FloatRange armorFieldFlight = (UI_FloatRange)Fields[nameof(Armor)].uiControlFlight;
                 if (armorFieldFlight.maxValue != maxSupportedArmor)
                 {
-                    armorReset = false;
                     armorFieldFlight.minValue = 0f;
                     armorFieldFlight.maxValue = maxSupportedArmor;
                 }
                 */
-                Fields["Armor"].guiActiveEditor = true;
-                Fields["guiArmorTypeString"].guiActiveEditor = true;
-                Fields["guiArmorTypeString"].guiActive = true;
-                Fields["armorCost"].guiActiveEditor = true;
-                Fields["armorMass"].guiActiveEditor = true;
-                UI_FloatRange armorFieldEditor = (UI_FloatRange)Fields["Armor"].uiControlEditor;
+                Fields[nameof(Armor)].guiActiveEditor = true;
+                Fields[nameof(guiArmorTypeString)].guiActiveEditor = true;
+                Fields[nameof(guiArmorTypeString)].guiActive = true;
+                Fields[nameof(armorCost)].guiActiveEditor = true;
+                Fields[nameof(armorMass)].guiActiveEditor = true;
+                UI_FloatRange armorFieldEditor = (UI_FloatRange)Fields[nameof(Armor)].uiControlEditor;
                 if (isProcWing)
                     maxSupportedArmor = ProceduralWing.getPwingThickness(part);
                 if (BDArmorySettings.MAX_ARMOR_LIMIT >= 0)
@@ -1422,30 +1440,23 @@ namespace BDArmory.Damage
                 }
                 if (armorFieldEditor.maxValue != maxSupportedArmor)
                 {
-                    armorReset = false;
                     armorFieldEditor.maxValue = maxSupportedArmor;
                     armorFieldEditor.minValue = 1f;
                 }
                 armorFieldEditor.onFieldChanged = ArmorModified;
-                if (!armorReset)
-                {
-                    part.RefreshAssociatedWindows();
-                }
-                armorReset = true;
             }
             else
             {
                 Armor = 10;
-                Fields["Armor"].guiActiveEditor = false;
-                Fields["guiArmorTypeString"].guiActiveEditor = false;
-                Fields["guiArmorTypeString"].guiActive = false;
-                Fields["armorCost"].guiActiveEditor = false;
-                Fields["armorMass"].guiActiveEditor = false;
-                //UI_FloatRange armorFieldEditor = (UI_FloatRange)Fields["Armor"].uiControlEditor;
+                Fields[nameof(Armor)].guiActiveEditor = false;
+                Fields[nameof(guiArmorTypeString)].guiActiveEditor = false;
+                Fields[nameof(guiArmorTypeString)].guiActive = false;
+                Fields[nameof(armorCost)].guiActiveEditor = false;
+                Fields[nameof(armorMass)].guiActiveEditor = false;
+                //UI_FloatRange armorFieldEditor = (UI_FloatRange)Fields[nameof(Armor)].uiControlEditor;
                 //armorFieldEditor.maxValue = 10; //max none armor to 10 (simulate part skin of alimunium)
                 //armorFieldEditor.minValue = 10;
 
-                part.RefreshAssociatedWindows();
                 //GameEvents.onEditorShipModified.Fire(EditorLogic.fetch.ship);
             }
         }
@@ -1499,7 +1510,8 @@ namespace BDArmory.Damage
                 hullInfo = HullInfo.materials[HullInfo.materialNames[(int)HullTypeNum - 1]];
             }
             var OldHullMassAdjust = HullMassAdjust;
-            HullMassAdjust = (partMass * hullInfo.massMod) - partMass;
+            if (part.mass <= part.partInfo.MinimumMass) HullMassAdjust = part.partInfo.MinimumMass * (1f - 1f / hullInfo.massMod); // Avoids convergence failure due to min mass.
+            else HullMassAdjust = (partMass * hullInfo.massMod) - partMass;
             guiHullTypeString = string.IsNullOrEmpty(hullInfo.localizedName) ? hullInfo.name : StringUtils.Localize(hullInfo.localizedName);
             if (hullInfo.maxTemp > 0)
             {
@@ -1543,7 +1555,7 @@ namespace BDArmory.Damage
 
             if (OldHullType != HullTypeNum || !Mathf.Approximately(OldHullMassAdjust, HullMassAdjust))
             {
-                if (BDArmorySettings.DEBUG_HP) Debug.Log($"[BDArmory.HitpointTracker]: {part.name} updated hull mass {OldHullMassAdjust}->{HullMassAdjust} (part mass {partMass}, total mass {part.mass + HullMassAdjust - OldHullMassAdjust}) or type {OldHullType}->{HullTypeNum} at time {Time.time}");
+                if (BDArmorySettings.DEBUG_HP) Debug.Log($"[BDArmory.HitpointTracker]: {part.name} updated hull mass {OldHullMassAdjust}->{HullMassAdjust} (partMass {partMass}, total mass {part.mass + HullMassAdjust - OldHullMassAdjust}) or type {OldHullType}->{HullTypeNum} at time {Time.time}");
                 OldHullType = HullTypeNum;
                 _updateMass = true;
             }
@@ -1627,7 +1639,9 @@ namespace BDArmory.Damage
             var oldArmorMass = armorMass;
             var oldHullMass = HullMassAdjust;
             var oldTSMassMult = _tweakScaleMassMultiplier;
-            float Safetymass = -1;
+            float safetyMass = -1;
+            float missileMass = -1;
+            float ammoMass = -1;
             bool geometryChecked = false;
             int iterations = 0;
 
@@ -1635,7 +1649,9 @@ namespace BDArmory.Damage
             {
                 if (++iterations > 10)
                 {
-                    Debug.LogError($"[BDArmory.HitpointTracker]: Excessive number of loops when updating mass/armor/hull/hp. Aborting.");
+                    // Note: this happens for very small parts with light mass types whose mass values don't stabilise sufficiently for the Mathf.Approximately check. Using BDAMath.Approximately seems to avoid this.
+                    // It also seems to happen for some material changes that oscillate between two values. FIXME
+                    Debug.LogWarning($"[BDArmory.HitpointTracker]: Excessive number of loops when updating mass/armor/hull/hp of {part.name} on {(HighLogic.LoadedSceneIsEditor ? part.ship.shipName : part.vessel.GetName())}. Aborting.");
                     break;
                 }
                 if (_updateMass)
@@ -1667,8 +1683,8 @@ namespace BDArmory.Damage
                             _armorModified = true;
                         }
                     }
-                    UpdatePartMass(ref Safetymass);
-                    if (!Mathf.Approximately(tmpMass, partMass))
+                    UpdatePartMass(ref safetyMass, ref missileMass, ref ammoMass);
+                    if (!BDAMath.Approximately(tmpMass, partMass, oldMass))
                     {
                         _hullModified = _armorModified = true;
                     }

@@ -17,7 +17,6 @@ using System.Linq;
 using System.Text;
 using UnityEngine;
 
-
 namespace BDArmory.Weapons.Missiles
 {
     public class MissileLauncher : MissileBase, IPartMassModifier
@@ -234,6 +233,9 @@ namespace BDArmory.Weapons.Missiles
         [KSPField]
         public float terminalGuidanceDistance = 0.0f;
 
+        [KSPField]
+        public float terminalMaxOffBoresight = -1f;
+
         private bool terminalGuidanceActive;
 
         [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_TerminalGuidance"), UI_Toggle(disabledText = "#LOC_BDArmory_false", enabledText = "#LOC_BDArmory_true")]//Terminal Guidance: false true
@@ -296,12 +298,27 @@ namespace BDArmory.Weapons.Missiles
         public bool OneShotAnim = true;
 
         [KSPField]
+        public string parachuteSemiDeployAnimName;
+
+        [KSPField]
+        public string parachuteDeployAnimName;
+
+        [KSPField(isPersistant = true, guiActive = false, guiActiveEditor = false, guiName = "#LOC_BDArmory_DeployAltitude"),//Deploy Altitude
+ UI_FloatRange(minValue = 50f, maxValue = 1000, stepIncrement = 25f, scene = UI_Scene.Editor)]
+        public float parachuteTriggerAlt = 500; //make this a slider?
+
+        bool parachuteActive = false;
+
+        [KSPField]
         public bool useSimpleDrag = false;
 
         public bool useSimpleDragTemp = false;
 
         [KSPField]
         public float simpleDrag = 0.02f;
+
+        [KSPField]
+        public float parachuteDrag = 8;
 
         [KSPField]
         public float simpleStableTorque = 5;
@@ -329,6 +346,9 @@ namespace BDArmory.Weapons.Missiles
         [KSPField]
         public float altitudeDetonationAlt = 0;
 
+        [KSPField]
+        public float proximityFuzeInhibitionAlt = -1;
+
         float currentThrust;
 
         public bool deployed;
@@ -340,6 +360,9 @@ namespace BDArmory.Weapons.Missiles
 
         AnimationState[] animStates;
 
+        AnimationState parachuteSemiState;
+        AnimationState parachuteState;
+
         bool hasPlayedFlyby;
 
         float debugTurnRate;
@@ -347,6 +370,10 @@ namespace BDArmory.Weapons.Missiles
         List<GameObject> boosters;
 
         List<GameObject> fairings;
+
+        GameObject parachuteCap = null;
+
+        GameObject parachuteCanopy = null;
 
         [KSPField]
         public bool decoupleBoosters = false;
@@ -379,14 +406,22 @@ namespace BDArmory.Weapons.Missiles
         public string fairingTransformName = string.Empty;
 
         [KSPField]
+        public string parachuteCapName = string.Empty;
+
+        [KSPField]
+        public string parachuteCanopyName = string.Empty;
+
+        [KSPField]
         public bool torpedo = false;
+
+        public bool hasParachute = false;
 
         [KSPField]
         public float waterImpactTolerance = 25;
 
         //ballistic options
-        [KSPField]
-        public bool indirect = false; //unused
+        //[KSPField]
+        //public bool indirect = false; //unused
 
         [KSPField]
         public bool vacuumSteerable = true;
@@ -398,9 +433,22 @@ namespace BDArmory.Weapons.Missiles
         [KSPField]
         public float LoftTermRange = -1;
 
+        // For now there won't be a "terminalManeuvergLimit" as there's little need for it
+        // currently, but in the future, if required, this can be implemented
         [KSPField]
-        public float maneuvergLimit = 20;
-        float invManeuvergLimit;
+        public string maneuvergLimit = "20";
+        float[] maneuvergLimParsed = { 20f };
+        float[] invManeuvergLimit = { 1f / 20f };
+
+        public float GetManeuvergLimit(int index)
+        {
+            return (maneuvergLimParsed.Length > index) ? maneuvergLimParsed[index] : maneuvergLimParsed[0];
+        }
+
+        public float GetInvManeuvergLimit(int index)
+        {
+            return (invManeuvergLimit.Length > index) ? invManeuvergLimit[index] : invManeuvergLimit[0];
+        }
 
         public GPSTargetInfo designatedGPSInfo;
 
@@ -411,6 +459,9 @@ namespace BDArmory.Weapons.Missiles
         
         private bool OldInfAmmo = false;
         private bool StartSetupComplete = false;
+
+        private int landedProximityTimer = 25;
+        private bool checkProximity = false;
 
         //Fuel Burn Variables
         public float GetModuleMass(float baseMass, ModifierStagingSituation situation) => -burnedFuelMass - (boostersDecoupled ? boosterMass : 0);
@@ -484,7 +535,8 @@ namespace BDArmory.Weapons.Missiles
                 MissileType.Bomb => WeaponClasses.Bomb,
                 MissileType.Torpedo => WeaponClasses.SLW,
                 MissileType.DepthCharge => WeaponClasses.SLW,
-                MissileType.ASWMissile => WeaponClasses.SLW,
+                MissileType.ASWMissile => WeaponClasses.Missile,
+                MissileType.DropSensor => WeaponClasses.Bomb, 
                 _ => WeaponClasses.Missile
             };
         }
@@ -550,19 +602,20 @@ namespace BDArmory.Weapons.Missiles
             boostGaplessEmitters = new List<BDAGaplessParticleEmitter>();
             if (hasRCS) forwardRCS = new List<KSPParticleEmitter>();
 
-            Fields["maxOffBoresight"].guiActive = false;
-            Fields["maxOffBoresight"].guiActiveEditor = false;
+            Fields[nameof(maxOffBoresight)].guiActive = false;
+            Fields[nameof(maxOffBoresight)].guiActiveEditor = false;
 
-            Fields["maxStaticLaunchRange"].guiActive = false;
-            Fields["maxStaticLaunchRange"].guiActiveEditor = false;
-            Fields["minStaticLaunchRange"].guiActive = false;
-            Fields["minStaticLaunchRange"].guiActiveEditor = false;
+            Fields[nameof(maxStaticLaunchRange)].guiActive = false;
+            Fields[nameof(maxStaticLaunchRange)].guiActiveEditor = false;
+            Fields[nameof(minStaticLaunchRange)].guiActive = false;
+            Fields[nameof(minStaticLaunchRange)].guiActiveEditor = false;
 
             ParseLiftDragSteerTorque();
+            ParseManeuvergLim();
 
             MissileGuidance.setupTorqueAoALimit(this, currLiftArea, currDragArea);
 
-            loftState = LoftStates.Boost;
+            loftState = LoftStates.PreLaunch;
             TimeToImpact = float.PositiveInfinity;
             WeaveOffset = -1f;
             terminalHomingActive = false;
@@ -688,6 +741,29 @@ namespace BDArmory.Weapons.Missiles
                         }
                 }
 
+                if (!string.IsNullOrEmpty(parachuteCanopyName))
+                {
+                    using (var t = part.FindModelTransforms(parachuteCanopyName).AsEnumerable().GetEnumerator())
+                        while (t.MoveNext())
+                        {
+                            if (t.Current == null) continue;
+                            parachuteCanopy = t.Current.gameObject;
+                            hasParachute = true;
+                            Fields[nameof(parachuteTriggerAlt)].guiActiveEditor = true;                            
+                            break;
+                        }
+                }
+
+                if (!string.IsNullOrEmpty(parachuteCapName))
+                {
+                    using (var t = part.FindModelTransforms(parachuteCapName).AsEnumerable().GetEnumerator())
+                        while (t.MoveNext())
+                        {
+                            if (t.Current == null) continue;
+                            parachuteCap = t.Current.gameObject;
+                        }
+                }
+
                 using (var pEmitter = part.FindModelComponents<KSPParticleEmitter>().AsEnumerable().GetEnumerator())
                     while (pEmitter.MoveNext())
                     {
@@ -777,14 +853,14 @@ namespace BDArmory.Weapons.Missiles
                         }
                     if (customTurret.Count == 0)
                     {
-                        Fields["customTurretLoft"].guiActive = false;
-                        Fields["customTurretLoftFac"].guiActive = false;
+                        Fields[nameof(customTurretLoft)].guiActive = false;
+                        Fields[nameof(customTurretLoftFac)].guiActive = false;
                         customTurretID = 0;
                     }
                     else
                     {
-                        Fields["customTurretLoft"].guiActive = true;
-                        Fields["customTurretLoftFac"].guiActive = true;
+                        Fields[nameof(customTurretLoft)].guiActive = true;
+                        Fields[nameof(customTurretLoftFac)].guiActive = true;
                     }
                 }
             }
@@ -809,7 +885,14 @@ namespace BDArmory.Weapons.Missiles
             {
                 animStates = GUIUtils.SetUpAnimation(flightAnimationName, part);
             }
-
+            if (parachuteSemiDeployAnimName != "")
+            {
+                parachuteSemiState = GUIUtils.SetUpSingleAnimation(parachuteSemiDeployAnimName, part);
+            }
+            if (parachuteDeployAnimName != "")
+            {
+                parachuteState = GUIUtils.SetUpSingleAnimation(parachuteDeployAnimName, part);
+            }
             warheadType = WarheadTypes.Kinetic; // Default to Kinetic if no appropriate modules are found.
             foreach (var partModule in part.Modules)
             {
@@ -942,7 +1025,7 @@ namespace BDArmory.Weapons.Missiles
             uncagedLock = (allAspect) ? allAspect : uncagedLock;
             SetNotchChaffFac();
             guidanceFailureRatePerFrame = (guidanceFailureRate >= 1) ? 1f : 1f - Mathf.Exp(Mathf.Log(1f - guidanceFailureRate) * Time.fixedDeltaTime); // Convert from per-second failure rate to per-frame failure rate
-            invManeuvergLimit = 1f / maneuvergLimit;
+            //invManeuvergLimit = 1f / maneuvergLimit;
             // MMLs **shouldn't** be checking the base config, hence checkBaseConfig being a thing
             MissileLauncher baseConfig = checkBaseConfig ? part.partInfo.partPrefab.FindModuleImplementing<MissileLauncher>() : null;
 
@@ -968,26 +1051,26 @@ namespace BDArmory.Weapons.Missiles
             }
             if (isTimed)
             {
-                Fields["detonationTime"].guiActive = true;
-                Fields["detonationTime"].guiActiveEditor = true;
+                Fields[nameof(detonationTime)].guiActive = true;
+                Fields[nameof(detonationTime)].guiActiveEditor = true;
             }
             else
             {
-                Fields["detonationTime"].guiActive = false;
-                Fields["detonationTime"].guiActiveEditor = false;
+                Fields[nameof(detonationTime)].guiActive = false;
+                Fields[nameof(detonationTime)].guiActiveEditor = false;
             }
             if (GuidanceMode != GuidanceModes.Cruise && (!terminalHoming || homingModeTerminal != GuidanceModes.Cruise))
             {
                 CruiseAltitudeRange();
-                Fields["CruiseAltitude"].guiActive = false;
-                Fields["CruiseAltitude"].guiActiveEditor = false;
-                Fields["CruiseSpeed"].guiActive = false;
-                Fields["CruiseSpeed"].guiActiveEditor = false;
-                Events["CruiseAltitudeRange"].guiActive = false;
-                Events["CruiseAltitudeRange"].guiActiveEditor = false;
-                Fields["CruisePredictionTime"].guiActiveEditor = false;
-                Fields["CruisePopup"].guiActive = false;
-                Fields["CruisePopup"].guiActiveEditor = false;
+                Fields[nameof(CruiseAltitude)].guiActive = false;
+                Fields[nameof(CruiseAltitude)].guiActiveEditor = false;
+                Fields[nameof(CruiseSpeed)].guiActive = false;
+                Fields[nameof(CruiseSpeed)].guiActiveEditor = false;
+                Events[nameof(CruiseAltitudeRange)].guiActive = false;
+                Events[nameof(CruiseAltitudeRange)].guiActiveEditor = false;
+                Fields[nameof(CruisePredictionTime)].guiActiveEditor = false;
+                Fields[nameof(CruisePopup)].guiActive = false;
+                Fields[nameof(CruisePopup)].guiActiveEditor = false;
             }
             else
             {
@@ -1014,70 +1097,70 @@ namespace BDArmory.Weapons.Missiles
                         Debug.Log($"[BDArmory.MissileLauncher]: setting canCruisePopup of {part} on {(HighLogic.LoadedSceneIsFlight ? part.vessel.vesselName : EditorLogic.fetch.ship.shipName)} to {canCruisePopup}");
                     }
                 }
-                UI_FloatRange CruiseSpeedRange = (UI_FloatRange)Fields["CruiseSpeed"].uiControlEditor;
+                UI_FloatRange CruiseSpeedRange = (UI_FloatRange)Fields[nameof(CruiseSpeed)].uiControlEditor;
                 CruiseSpeedRange.maxValue = maxCruiseSpeed;
                 CruiseSpeedRange.stepIncrement = Mathf.Clamp((maxCruiseSpeed - 100f) * 0.1f, 5f, 50f);
                 CruiseAltitudeRange();
-                Fields["CruiseAltitude"].guiActive = true;
-                Fields["CruiseAltitude"].guiActiveEditor = true;
-                Fields["CruiseSpeed"].guiActive = true;
-                Fields["CruiseSpeed"].guiActiveEditor = true;
-                Events["CruiseAltitudeRange"].guiActive = true;
-                Events["CruiseAltitudeRange"].guiActiveEditor = true;
-                Fields["CruisePredictionTime"].guiActiveEditor = true;
+                Fields[nameof(CruiseAltitude)].guiActive = true;
+                Fields[nameof(CruiseAltitude)].guiActiveEditor = true;
+                Fields[nameof(CruiseSpeed)].guiActive = true;
+                Fields[nameof(CruiseSpeed)].guiActiveEditor = true;
+                Events[nameof(CruiseAltitudeRange)].guiActive = true;
+                Events[nameof(CruiseAltitudeRange)].guiActiveEditor = true;
+                Fields[nameof(CruisePredictionTime)].guiActiveEditor = true;
                 if (canCruisePopup)
                 {
-                    Fields["CruisePopup"].guiActive = true;
-                    Fields["CruisePopup"].guiActiveEditor = true;
+                    Fields[nameof(CruisePopup)].guiActive = true;
+                    Fields[nameof(CruisePopup)].guiActiveEditor = true;
                 }
                 else
                 {
-                    Fields["CruisePopup"].guiActive = false;
-                    Fields["CruisePopup"].guiActiveEditor = false;
+                    Fields[nameof(CruisePopup)].guiActive = false;
+                    Fields[nameof(CruisePopup)].guiActiveEditor = false;
                 }
             }
 
             if (GuidanceMode != GuidanceModes.AGM)
             {
-                Fields["maxAltitude"].guiActive = false;
-                Fields["maxAltitude"].guiActiveEditor = false;
+                Fields[nameof(maxAltitude)].guiActive = false;
+                Fields[nameof(maxAltitude)].guiActiveEditor = false;
             }
             else
             {
-                Fields["maxAltitude"].guiActive = true;
-                Fields["maxAltitude"].guiActiveEditor = true;
+                Fields[nameof(maxAltitude)].guiActive = true;
+                Fields[nameof(maxAltitude)].guiActiveEditor = true;
             }
             if (GuidanceMode != GuidanceModes.AGMBallistic)
             {
-                Fields["BallisticOverShootFactor"].guiActive = false;
-                Fields["BallisticOverShootFactor"].guiActiveEditor = false;
-                Fields["BallisticAngle"].guiActive = false;
-                Fields["BallisticAngle"].guiActiveEditor = false;
+                Fields[nameof(BallisticOverShootFactor)].guiActive = false;
+                Fields[nameof(BallisticOverShootFactor)].guiActiveEditor = false;
+                Fields[nameof(BallisticAngle)].guiActive = false;
+                Fields[nameof(BallisticAngle)].guiActiveEditor = false;
             }
             else
             {
-                Fields["BallisticOverShootFactor"].guiActive = true;
-                Fields["BallisticOverShootFactor"].guiActiveEditor = true;
-                Fields["BallisticAngle"].guiActive = true;
-                Fields["BallisticAngle"].guiActiveEditor = true;
+                Fields[nameof(BallisticOverShootFactor)].guiActive = true;
+                Fields[nameof(BallisticOverShootFactor)].guiActiveEditor = true;
+                Fields[nameof(BallisticAngle)].guiActive = true;
+                Fields[nameof(BallisticAngle)].guiActiveEditor = true;
             }
 
             if (part.partInfo.title.Contains("Bomb") || weaponClass == WeaponClasses.SLW)
             {
-                Fields["dropTime"].guiActive = false;
-                Fields["dropTime"].guiActiveEditor = false;
+                Fields[nameof(dropTime)].guiActive = false;
+                Fields[nameof(dropTime)].guiActiveEditor = false;
                 if (torpedo) dropTime = 0;
             }
             else
             {
-                Fields["dropTime"].guiActive = true;
-                Fields["dropTime"].guiActiveEditor = true;
+                Fields[nameof(dropTime)].guiActive = true;
+                Fields[nameof(dropTime)].guiActiveEditor = true;
             }
 
             // Moved mFA setting here instead of OnStart() to account for the need for this to be set for MMLs as well
             if (maxOffBoresight < 180 && _missileType == MissileType.Missile || _missileType == MissileType.Torpedo)
             {
-                UI_FloatRange mFA = (UI_FloatRange)Fields["missileFireAngle"].uiControlEditor;
+                UI_FloatRange mFA = (UI_FloatRange)Fields[nameof(missileFireAngle)].uiControlEditor;
                 mFA.maxValue = maxOffBoresight * 0.75f;
                 //mFA.stepIncrement = mFA.maxValue / 100;
                 if (missileFireAngle < 0)
@@ -1088,129 +1171,165 @@ namespace BDArmory.Weapons.Missiles
 
             if (TargetingModeTerminal != TargetingModes.None)
             {
-                Fields["terminalGuidanceShouldActivate"].guiName += terminalGuidanceType;
+                Fields[nameof(terminalGuidanceShouldActivate)].guiName += terminalGuidanceType;
             }
             else
             {
-                Fields["terminalGuidanceShouldActivate"].guiActive = false;
-                Fields["terminalGuidanceShouldActivate"].guiActiveEditor = false;
+                Fields[nameof(terminalGuidanceShouldActivate)].guiActive = false;
+                Fields[nameof(terminalGuidanceShouldActivate)].guiActiveEditor = false;
                 terminalGuidanceShouldActivate = false;
             }
 
             if (GuidanceMode != GuidanceModes.AAMLoft && GuidanceMode != GuidanceModes.Kappa)
             {
-                Fields["LoftMaxAltitude"].guiActive = false;
-                Fields["LoftMaxAltitude"].guiActiveEditor = false;
-                Fields["LoftRangeOverride"].guiActive = false;
-                Fields["LoftRangeOverride"].guiActiveEditor = false;
-                Fields["LoftAngle"].guiActive = false;
-                Fields["LoftAngle"].guiActiveEditor = false;
-                Fields["LoftTermAngle"].guiActive = false;
-                Fields["LoftTermAngle"].guiActiveEditor = false;
+                Fields[nameof(LoftMaxAltitude)].guiActive = false;
+                Fields[nameof(LoftMaxAltitude)].guiActiveEditor = false;
+                Fields[nameof(LoftRangeOverride)].guiActive = false;
+                Fields[nameof(LoftRangeOverride)].guiActiveEditor = false;
+                Fields[nameof(LoftAngle)].guiActive = false;
+                Fields[nameof(LoftAngle)].guiActiveEditor = false;
+                Fields[nameof(LoftTermAngle)].guiActive = false;
+                Fields[nameof(LoftTermAngle)].guiActiveEditor = false;
             }
             else
             {
 
-                Fields["LoftMaxAltitude"].guiActiveEditor = true;
-                Fields["LoftRangeOverride"].guiActiveEditor = true;
+                Fields[nameof(LoftMaxAltitude)].guiActiveEditor = true;
+                Fields[nameof(LoftRangeOverride)].guiActiveEditor = true;
 
                 if (!GameSettings.ADVANCED_TWEAKABLES)
                 {
-                    Fields["LoftAngle"].guiActiveEditor = false;
-                    Fields["LoftTermAngle"].guiActiveEditor = false;
+                    Fields[nameof(LoftAngle)].guiActiveEditor = false;
+                    Fields[nameof(LoftTermAngle)].guiActiveEditor = false;
                 }
                 else
                 {
-                    Fields["LoftAngle"].guiActiveEditor = true;
-                    Fields["LoftTermAngle"].guiActiveEditor = true;
+                    Fields[nameof(LoftAngle)].guiActiveEditor = true;
+                    Fields[nameof(LoftTermAngle)].guiActiveEditor = true;
                 }
 
                 if (!BDArmorySettings.DEBUG_MISSILES)
                 {
-                    Fields["LoftMaxAltitude"].guiActive = false;
-                    Fields["LoftRangeOverride"].guiActive = false;
-                    Fields["LoftAngle"].guiActive = false;
-                    Fields["LoftTermAngle"].guiActive = false;
+                    Fields[nameof(LoftMaxAltitude)].guiActive = false;
+                    Fields[nameof(LoftRangeOverride)].guiActive = false;
+                    Fields[nameof(LoftAngle)].guiActive = false;
+                    Fields[nameof(LoftTermAngle)].guiActive = false;
                     
                 }
                 else
                 {
-                    Fields["LoftMaxAltitude"].guiActive = true;
-                    Fields["LoftRangeOverride"].guiActive = true;
-                    Fields["LoftAngle"].guiActive = true;
-                    Fields["LoftTermAngle"].guiActive = true;
+                    Fields[nameof(LoftMaxAltitude)].guiActive = true;
+                    Fields[nameof(LoftRangeOverride)].guiActive = true;
+                    Fields[nameof(LoftAngle)].guiActive = true;
+                    Fields[nameof(LoftTermAngle)].guiActive = true;
+                }
+            }
+
+            if (GuidanceMode != GuidanceModes.Kappa)
+            {
+                Fields[nameof(kappaAngle)].guiActive = false;
+                Fields[nameof(kappaAngle)].guiActiveEditor = false;
+            }
+            else
+            {
+                if (!GameSettings.ADVANCED_TWEAKABLES)
+                {
+                    Fields[nameof(kappaAngle)].guiActiveEditor = false;
+                }
+                else
+                {
+                    Fields[nameof(kappaAngle)].guiActiveEditor = true;
+                }
+
+                if (!BDArmorySettings.DEBUG_MISSILES)
+                {
+                    Fields[nameof(kappaAngle)].guiActive = false;
+
+                }
+                else
+                {
+                    Fields[nameof(kappaAngle)].guiActive = true;
                 }
             }
 
             if (GuidanceMode != GuidanceModes.AAMLoft)
             {
-                Fields["LoftMinAltitude"].guiActive = false;
-                Fields["LoftMinAltitude"].guiActiveEditor = false;
-                Fields["LoftVelComp"].guiActive = false;
-                Fields["LoftVelComp"].guiActiveEditor = false;
-                Fields["LoftVertVelComp"].guiActive = false;
-                Fields["LoftVertVelComp"].guiActiveEditor = false;
-                Fields["LoftAltitudeAdvMax"].guiActive = false;
-                Fields["LoftAltitudeAdvMax"].guiActiveEditor = false;
-                Fields["LoftRangeFac"].guiActive = false;
-                Fields["LoftRangeFac"].guiActiveEditor = false;
-                Fields["LoftVertVelComp"].guiActive = false;
-                Fields["LoftVertVelComp"].guiActiveEditor = false;
-                //Fields["LoftAltComp"].guiActive = false;
-                //Fields["LoftAltComp"].guiActiveEditor = false;
-                //Fields["terminalHomingRange"].guiActive = false;
-                //Fields["terminalHomingRange"].guiActiveEditor = false;
+                Fields[nameof(LoftMinAltitude)].guiActive = false;
+                Fields[nameof(LoftMinAltitude)].guiActiveEditor = false;
+                Fields[nameof(LoftVelComp)].guiActive = false;
+                Fields[nameof(LoftVelComp)].guiActiveEditor = false;
+                Fields[nameof(LoftVertVelComp)].guiActive = false;
+                Fields[nameof(LoftVertVelComp)].guiActiveEditor = false;
+                Fields[nameof(LoftAltitudeAdvMax)].guiActive = false;
+                Fields[nameof(LoftAltitudeAdvMax)].guiActiveEditor = false;
+                Fields[nameof(LoftRangeFac)].guiActive = false;
+                Fields[nameof(LoftRangeFac)].guiActiveEditor = false;
+                Fields[nameof(LoftVertVelComp)].guiActive = false;
+                Fields[nameof(LoftVertVelComp)].guiActiveEditor = false;
+                //Fields[nameof(LoftAltComp)].guiActive = false;
+                //Fields[nameof(LoftAltComp)].guiActiveEditor = false;
+                //Fields[nameof(terminalHomingRange)].guiActive = false;
+                //Fields[nameof(terminalHomingRange)].guiActiveEditor = false;
             }
             else
             {
-                Fields["LoftMinAltitude"].guiActiveEditor = true;
-                Fields["LoftAltitudeAdvMax"].guiActiveEditor = true;
-                //Fields["terminalHomingRange"].guiActive = true;
-                //Fields["terminalHomingRange"].guiActiveEditor = true;
+                Fields[nameof(LoftMinAltitude)].guiActiveEditor = true;
+                Fields[nameof(LoftAltitudeAdvMax)].guiActiveEditor = true;
+                //Fields[nameof(terminalHomingRange)].guiActive = true;
+                //Fields[nameof(terminalHomingRange)].guiActiveEditor = true;
 
                 if (!GameSettings.ADVANCED_TWEAKABLES)
                 {
-                    Fields["LoftVelComp"].guiActiveEditor = false;
-                    Fields["LoftVertVelComp"].guiActiveEditor = false;
-                    Fields["LoftRangeFac"].guiActiveEditor = false;
-                    //Fields["LoftAltComp"].guiActive = false;
-                    //Fields["LoftAltComp"].guiActiveEditor = false;
+                    Fields[nameof(LoftVelComp)].guiActiveEditor = false;
+                    Fields[nameof(LoftVertVelComp)].guiActiveEditor = false;
+                    Fields[nameof(LoftRangeFac)].guiActiveEditor = false;
+                    //Fields[nameof(LoftAltComp)].guiActive = false;
+                    //Fields[nameof(LoftAltComp)].guiActiveEditor = false;
                 }
                 else
                 {
-                    Fields["LoftVelComp"].guiActiveEditor = true;
-                    Fields["LoftVertVelComp"].guiActiveEditor = true;
-                    Fields["LoftRangeFac"].guiActiveEditor = true;
-                    //Fields["LoftAltComp"].guiActive = true;
-                    //Fields["LoftAltComp"].guiActiveEditor = true;
+                    Fields[nameof(LoftVelComp)].guiActiveEditor = true;
+                    Fields[nameof(LoftVertVelComp)].guiActiveEditor = true;
+                    Fields[nameof(LoftRangeFac)].guiActiveEditor = true;
+                    //Fields[nameof(LoftAltComp)].guiActive = true;
+                    //Fields[nameof(LoftAltComp)].guiActiveEditor = true;
                 }
 
                 if (!BDArmorySettings.DEBUG_MISSILES)
                 {
-                    Fields["LoftMinAltitude"].guiActive = false;
-                    Fields["LoftAltitudeAdvMax"].guiActive = false;
-                    Fields["LoftVelComp"].guiActive = false;
-                    Fields["LoftVertVelComp"].guiActive = false;
-                    Fields["LoftRangeFac"].guiActive = false;
+                    Fields[nameof(LoftMinAltitude)].guiActive = false;
+                    Fields[nameof(LoftAltitudeAdvMax)].guiActive = false;
+                    Fields[nameof(LoftVelComp)].guiActive = false;
+                    Fields[nameof(LoftVertVelComp)].guiActive = false;
+                    Fields[nameof(LoftRangeFac)].guiActive = false;
                 }
                 else
                 {
-                    Fields["LoftMinAltitude"].guiActive = true;
-                    Fields["LoftAltitudeAdvMax"].guiActive = true;
-                    Fields["LoftVelComp"].guiActive = true;
-                    Fields["LoftVertVelComp"].guiActive = true;
-                    Fields["LoftRangeFac"].guiActive = true;
+                    Fields[nameof(LoftMinAltitude)].guiActive = true;
+                    Fields[nameof(LoftAltitudeAdvMax)].guiActive = true;
+                    Fields[nameof(LoftVelComp)].guiActive = true;
+                    Fields[nameof(LoftVertVelComp)].guiActive = true;
+                    Fields[nameof(LoftRangeFac)].guiActive = true;
                 }
             }
             if (!terminalHoming && GuidanceMode != GuidanceModes.AAMLoft) //(GuidanceMode != GuidanceModes.AAMHybrid && GuidanceMode != GuidanceModes.AAMLoft)
             {
-                Fields["terminalHomingRange"].guiActive = false;
-                Fields["terminalHomingRange"].guiActiveEditor = false;
+                Fields[nameof(terminalHomingRange)].guiActive = false;
+                Fields[nameof(terminalHomingRange)].guiActiveEditor = false;
             }
             else
             {
-                Fields["terminalHomingRange"].guiActive = true;
-                Fields["terminalHomingRange"].guiActiveEditor = true;
+                //Fields[nameof(terminalHomingRange)].guiActive = true;
+                Fields[nameof(terminalHomingRange)].guiActiveEditor = true;
+
+                if (!BDArmorySettings.DEBUG_MISSILES)
+                {
+                    Fields[nameof(terminalHomingRange)].guiActive = false;
+                }
+                else
+                {
+                    Fields[nameof(terminalHomingRange)].guiActive = true;
+                }
             }
 
             // fill lockedSensorFOVBias with default values if not set by part config:
@@ -1290,7 +1409,7 @@ namespace BDArmory.Weapons.Missiles
                     activeRadarRangeGate.Add(activeRadarRangeFilter, 0f);           // TODO: tune & balance constants!
                     if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher]: OnStart missile {shortName}: setting default activeRadarRangeGate with maxfilter/minrcs: {activeRadarRangeGate.maxTime}/{RadarUtils.MISSILE_DEFAULT_GATE_RCS}");
                 }
-                else if(activeRadarRangeFilter < activeRadarRangeGate.maxTime)
+                else if (activeRadarRangeFilter < activeRadarRangeGate.maxTime)
                 {
                     activeRadarRangeFilter = activeRadarRangeGate.maxTime;
                 }
@@ -1299,46 +1418,45 @@ namespace BDArmory.Weapons.Missiles
             // Don't show detonation distance settings for kinetic warheads
             if (warheadType == WarheadTypes.Kinetic || !proxyDetonate)
             {
-                Fields["DetonationDistance"].guiActive = false;
-                Fields["DetonationDistance"].guiActiveEditor = false;
-                Fields["DetonateAtMinimumDistance"].guiActive = false;
-                Fields["DetonateAtMinimumDistance"].guiActiveEditor = false;
+                Fields[nameof(DetonationDistance)].guiActive = false;
+                Fields[nameof(DetonationDistance)].guiActiveEditor = false;
+                Fields[nameof(DetonateAtMinimumDistance)].guiActive = false;
+                Fields[nameof(DetonateAtMinimumDistance)].guiActiveEditor = false;
             }
             else 
             {
                 if (!adjustableProxyFuze)
                 {
-                    Fields["DetonationDistance"].guiActive = false;
-                    Fields["DetonationDistance"].guiActiveEditor = false;
+                    Fields[nameof(DetonationDistance)].guiActive = false;
+                    Fields[nameof(DetonationDistance)].guiActiveEditor = false;
                 }
                 else
                 {
-                    Fields["DetonationDistance"].guiActive = true;
-                    Fields["DetonationDistance"].guiActiveEditor = true;
+                    Fields[nameof(DetonationDistance)].guiActive = true;
+                    Fields[nameof(DetonationDistance)].guiActiveEditor = true;
                 }
                 if (!canDetMinDist)
                 {
-                    Fields["DetonateAtMinimumDistance"].guiActive = false;
-                    Fields["DetonateAtMinimumDistance"].guiActiveEditor = false;
+                    Fields[nameof(DetonateAtMinimumDistance)].guiActive = false;
+                    Fields[nameof(DetonateAtMinimumDistance)].guiActiveEditor = false;
                 }
                 else
                 {
-                    Fields["DetonateAtMinimumDistance"].guiActive = true;
-                    Fields["DetonateAtMinimumDistance"].guiActiveEditor = true;
+                    Fields[nameof(DetonateAtMinimumDistance)].guiActive = true;
+                    Fields[nameof(DetonateAtMinimumDistance)].guiActiveEditor = true;
                 }
             }
 
             if (weaponClass == WeaponClasses.Bomb)
             {
-                Fields["useSymCounterpart"].guiActiveEditor = true;
+                Fields[nameof(useSymCounterpart)].guiActiveEditor = true;
             }
             else
             {
-                Fields["useSymCounterpart"].guiActiveEditor = false;
+                Fields[nameof(useSymCounterpart)].guiActiveEditor = false;
             }
 
             ParseAntiRadTargetTypes();
-            GUIUtils.RefreshAssociatedWindows(part);
         }
 
         /// <summary>
@@ -1450,17 +1568,17 @@ namespace BDArmory.Weapons.Missiles
         {
             if (p == null)
             {
-                Fields["customTurretID"].guiActiveEditor = false;
-                Fields["customTurretLoft"].guiActiveEditor = false;
-                Fields["customTurretLoftFac"].guiActiveEditor = false;
+                Fields[nameof(customTurretID)].guiActiveEditor = false;
+                Fields[nameof(customTurretLoft)].guiActiveEditor = false;
+                Fields[nameof(customTurretLoftFac)].guiActiveEditor = false;
                 return;
             }
             var turret = p.FindModuleImplementing<ModuleCustomTurret>();
             if (turret != null)
             {
-                Fields["customTurretID"].guiActiveEditor = true;
-                Fields["customTurretLoft"].guiActiveEditor = true;
-                Fields["customTurretLoftFac"].guiActiveEditor = true;
+                Fields[nameof(customTurretID)].guiActiveEditor = true;
+                Fields[nameof(customTurretLoft)].guiActiveEditor = true;
+                Fields[nameof(customTurretLoftFac)].guiActiveEditor = true;
                 return;
             }
             FindTurretInParents(p.parent);
@@ -1561,7 +1679,7 @@ namespace BDArmory.Weapons.Missiles
         public override void FireMissile()
         {
             if (HasFired || launched) return;
-            if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher]: Missile launch initiated! {vessel.vesselName}");
+            if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher]: Missile launch initiated! {vessel.vesselName} UUID: {vessel.id}");
 
             if (SourceVessel == null)
             {
@@ -1788,7 +1906,7 @@ namespace BDArmory.Weapons.Missiles
                     ml.LoftVelComp = LoftVelComp;
                     ml.LoftVertVelComp = LoftVertVelComp;
                     //ml.LoftAltComp = LoftAltComp;
-                    ml.loftState = LoftStates.Boost;
+                    ml.loftState = LoftStates.PreLaunch;
                     ml.TimeToImpact = float.PositiveInfinity;
                 }
                 /*if (GuidanceMode == GuidanceModes.AAMHybrid)
@@ -1803,7 +1921,7 @@ namespace BDArmory.Weapons.Missiles
                     ml.LoftRangeFac = LoftRangeFac;
                     ml.LoftVertVelComp = LoftVertVelComp;
                     ml.LoftRangeOverride = LoftRangeOverride;
-                    ml.loftState = LoftStates.Boost;
+                    ml.loftState = LoftStates.PreLaunch;
                 }
             }
 
@@ -1835,7 +1953,7 @@ namespace BDArmory.Weapons.Missiles
                         ml.LoftVelComp = LoftVelComp;
                         ml.LoftVertVelComp = LoftVertVelComp;
                         //ml.LoftAltComp = LoftAltComp;
-                        ml.loftState = LoftStates.Boost;
+                        ml.loftState = LoftStates.PreLaunch;
                         ml.TimeToImpact = float.PositiveInfinity;
                     }
 
@@ -1848,7 +1966,7 @@ namespace BDArmory.Weapons.Missiles
                         ml.LoftRangeFac = LoftRangeFac;
                         ml.LoftVertVelComp = LoftVertVelComp;
                         ml.LoftRangeOverride = LoftRangeOverride;
-                        ml.loftState = LoftStates.Boost;
+                        ml.loftState = LoftStates.PreLaunch;
                     }
                 }
             }
@@ -1972,8 +2090,12 @@ namespace BDArmory.Weapons.Missiles
                     }
                         
                 }
-                    
-
+                if (_missileType == MissileType.DropSensor || _missileType == MissileType.SensorMissile)
+                {
+                    var sensor = part.FindModuleImplementing<ModuleExternalSensor>();
+                    if (sensor != null) sensor.ArmSensor();
+                }
+                
                 StartCoroutine(MissileRoutine());
                 List<BDWarheadBase> tntList = part.FindModulesImplementing<BDWarheadBase>();
                 foreach (BDWarheadBase tnt in tntList)
@@ -1981,7 +2103,8 @@ namespace BDArmory.Weapons.Missiles
                     tnt.Team = Team;
                     tnt.sourcevessel = SourceVessel;
                 }
-                if (BDArmorySettings.DEBUG_MISSILES) Debug.Log("[BDArmory.MissileLauncher]: Missile Launched!");
+
+                if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher]: {Time.time} Missile Launched!");
                 if (BDArmorySettings.CAMERA_SWITCH_INCLUDE_MISSILES && SourceVessel.isActiveVessel) LoadedVesselSwitcher.Instance.ForceSwitchVessel(vessel);
             }
             catch (Exception e)
@@ -2101,6 +2224,23 @@ namespace BDArmory.Weapons.Missiles
                 heatTimer -= TimeWarp.deltaTime;
                 gauge.UpdateHeatMeter(Mathf.Clamp01(heatTimer / multiLauncher.launcherCooldown));
             }
+            if (parachuteActive && !vessel.LandedOrSplashed)
+            {
+                Vector3 lookVector = MissileReferenceTransform.position + -vessel.Velocity().normalized * 10 - parachuteCanopy.transform.position;
+                Vector3 forward = parachuteCanopy.transform.forward;
+                parachuteCanopy.transform.rotation = Quaternion.LookRotation(lookVector, forward);
+                Vector3 worldUp = VectorUtils.GetUpDirection(MissileReferenceTransform.position);
+                parachuteCanopy.transform.rotation = Quaternion.LookRotation(forward, worldUp);
+            }
+            if (launched && _missileType == MissileType.DropSensor && vessel.Splashed)
+            {
+                Vector3 UpDir = (vessel.transform.position - vessel.mainBody.transform.position).normalized;
+                Vector3 lookVector = MissileReferenceTransform.position - UpDir * 10 - MissileReferenceTransform.transform.position;
+                Vector3 forward = MissileReferenceTransform.transform.forward;
+                MissileReferenceTransform.transform.rotation = Quaternion.LookRotation(lookVector, forward);
+                Vector3 worldUp = VectorUtils.GetUpDirection(MissileReferenceTransform.position);
+                parachuteCanopy.transform.rotation = Quaternion.LookRotation(forward, worldUp);
+            }
         }
 
         public override void OnFixedUpdate()
@@ -2117,63 +2257,84 @@ namespace BDArmory.Weapons.Missiles
 
                 if (HasFired && !HasExploded && part != null)
                 {
-                    part.rb.isKinematic = false;
-                    AntiSpin();
-                    //simpleDrag
-                    if (useSimpleDrag || useSimpleDragTemp)
+                    if (!part.Landed)
                     {
-                        SimpleDrag();
-                    }
+                        part.rb.isKinematic = false;
+                        AntiSpin();
+                        //simpleDrag
+                        if (useSimpleDrag || useSimpleDragTemp)
+                        {
+                            SimpleDrag();
+                        }
 
-                    //flybyaudio
-                    float mCamDistanceSqr = (FlightCamera.fetch.mainCamera.transform.position - vessel.CoM).sqrMagnitude;
-                    float mCamRelVSqr = (float)(FlightGlobals.ActiveVessel.Velocity() - vessel.Velocity()).sqrMagnitude;
-                    if (!hasPlayedFlyby
-                       && FlightGlobals.ActiveVessel != vessel
-                       && FlightGlobals.ActiveVessel != SourceVessel
-                       && mCamDistanceSqr < 400 * 400 && mCamRelVSqr > 300 * 300
-                       && mCamRelVSqr < 800 * 800
-                       && VectorUtils.Angle(vessel.Velocity(), FlightGlobals.ActiveVessel.CoM - vessel.CoM) < 60)
-                    {
-                        if (sfAudioSource == null) SetupAudio();
-                        sfAudioSource.PlayOneShot(SoundUtils.GetAudioClip("BDArmory/Sounds/missileFlyby"));
-                        hasPlayedFlyby = true;
-                    }
-                    if (vessel.isActiveVessel)
-                    {
-                        audioSource.dopplerLevel = 0;
+                        //flybyaudio
+                        float mCamDistanceSqr = (FlightCamera.fetch.mainCamera.transform.position - vessel.CoM).sqrMagnitude;
+                        float mCamRelVSqr = (float)(FlightGlobals.ActiveVessel.Velocity() - vessel.Velocity()).sqrMagnitude;
+                        if (!hasPlayedFlyby
+                           && FlightGlobals.ActiveVessel != vessel
+                           && FlightGlobals.ActiveVessel != SourceVessel
+                           && mCamDistanceSqr < 400 * 400 && mCamRelVSqr > 300 * 300
+                           && mCamRelVSqr < 800 * 800
+                           && VectorUtils.Angle(vessel.Velocity(), FlightGlobals.ActiveVessel.CoM - vessel.CoM) < 60)
+                        {
+                            if (sfAudioSource == null) SetupAudio();
+                            sfAudioSource.PlayOneShot(SoundUtils.GetAudioClip("BDArmory/Sounds/missileFlyby"));
+                            hasPlayedFlyby = true;
+                        }
+                        if (vessel.isActiveVessel)
+                        {
+                            audioSource.dopplerLevel = 0;
+                        }
+                        else
+                        {
+                            audioSource.dopplerLevel = 1f;
+                        }
+
+                        UpdateThrustForces();
+                        UpdateGuidance();
+                        if (TimeIndex > fuzeArmingDelay)
+                        {
+                            CheckAltitudeDetonation();
+                            CheckDetonationState(preventProxyArming: (proximityFuzeInhibitionAlt > 0 && vessel.radarAltitude < proximityFuzeInhibitionAlt)); // this needs to be after UpdateGuidance()
+                            CheckDetonationDistance();
+                        }
+                        else if (!impactFuzeArmingDelay)
+                        {
+                            // Setup, arm and check the impact fuze
+                            CheckDetonationState(preventProxyArming: true);
+                            CheckDetonationDistance();
+                        }
+
+                        CheckCountermeasureDistance();
+
+                        //RaycastCollisions();
+                        //debugString.AppendLine($"crashTol: {part.crashTolerance}; collider: {part.collider.enabled}; usingSimpleDrag: {(useSimpleDrag && useSimpleDragTemp)}; drag: {part.angularDrag.ToString("0.00")}");
                     }
                     else
                     {
-                        audioSource.dopplerLevel = 1f;
+                        landedProximityTimer--;
+                        if (landedProximityTimer <= 0) //every 1/2 second
+                        {
+                            landedProximityTimer = 25;
+                            checkProximity = false;
+                            using (var vee = BDATargetManager.LoadedVessels.AsEnumerable().GetEnumerator())
+                                while (vee.MoveNext())
+                                {
+                                    if (vee.Current == null || !vee.Current.loaded) continue;
+                                    if (!vee.Current.Landed) continue;
+                                    float dist = (vee.Current.CoM - MissileReferenceTransform.position).sqrMagnitude;
+                                    if (dist <= 1225) //35*35 (10m mine radius + margin to catch vees moving up to 50m/s at 1/2sec interval
+                                        checkProximity = true;
+                                }
+                        }
+                        if (checkProximity) CheckDetonationState(allowMines: true);
                     }
-
-                    UpdateThrustForces();
-                    UpdateGuidance();
-                    if (TimeIndex > fuzeArmingDelay)
-                    {
-                        CheckAltitudeDetonation();
-                        CheckDetonationState(); // this needs to be after UpdateGuidance()
-                        CheckDetonationDistance();
-                    }
-                    else if (!impactFuzeArmingDelay)
-                    {
-                        // Setup, arm and check the impact fuze
-                        CheckDetonationState(preventProxyArming: true);
-                        CheckDetonationDistance();
-                    }
-
-                    CheckCountermeasureDistance();
-
-                    //RaycastCollisions();
-
                     //Timed detonation
                     if (isTimed && TimeIndex > detonationTime)
                     {
                         if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher] missile timed out; self-destructing!");
                         Detonate();
                     }
-                    //debugString.AppendLine($"crashTol: {part.crashTolerance}; collider: {part.collider.enabled}; usingSimpleDrag: {(useSimpleDrag && useSimpleDragTemp)}; drag: {part.angularDrag.ToString("0.00")}");
                 }
             }
             catch (Exception e)
@@ -2199,7 +2360,7 @@ namespace BDArmory.Weapons.Missiles
 
         void CheckAltitudeDetonation()
         {
-            switch(altitudeFuze)
+            switch (altitudeFuze)
             {
                 case AltitudeFuzeMode.DescendingMSL:
                     {
@@ -2282,6 +2443,11 @@ namespace BDArmory.Weapons.Missiles
             }
         }
 
+        private void SummarizeEngagement()
+        {
+            Debug.Log($"[BDArmory.MissileLauncher]: Missile: {shortName} with UUID: {vessel.id} has concluded engagement with target: {debugGuidanceTarget}{(targetVessel ? $" ({targetVessel.Name()} with UUID {targetVessel.ID()})" : "")} at TimeIndex: {TimeIndex} s with a final distance of: {(vessel.CoM - (targetVessel ? targetVessel.position : TargetPosition)).magnitude} m and closing velocity of: {(vessel.Velocity() - (targetVessel && targetVessel.Vessel ? targetVessel.Vessel.Velocity() : (Vector3d)TargetVelocity)).magnitude} m/s at a terminal airspeed of: {vessel.srfSpeed} m/s at an altitude of: {vessel.altitude} m with air density: {vessel.atmDensity} kg/m³.");
+        }
+
         private void CheckMiss()
         {
             if (weaponClass == WeaponClasses.Bomb) return;
@@ -2305,7 +2471,11 @@ namespace BDArmory.Weapons.Missiles
                 bool pastGracePeriod = TimeIndex > ((MissileState == MissileStates.PostThrust ? 1 : optimumAirspeed / vessel.speed) * ((vessel.LandedOrSplashed ? 0f : dropTime) + guidanceDelay + Mathf.Clamp(maxTurnRateDPS / 15f, 1, 8))); //180f / maxTurnRateDPS);
                 if ((pastGracePeriod && targetBehindMissile) || noProgress) // Check that we're not moving away from the target after a grace period
                 {
-                    if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher]: Missile has missed({(noProgress ? "no progress" : !TargetAcquired ? "no target" : "past target")})!");
+                    if (BDArmorySettings.DEBUG_MISSILES)
+                    {
+                        Debug.Log($"[BDArmory.MissileLauncher]: Missile has missed({(noProgress ? "no progress" : !TargetAcquired ? "no target" : "past target")})!");
+                        SummarizeEngagement();
+                    }
 
                     if (vessel.altitude >= maxAltitude && maxAltitude != 0f)
                         if (BDArmorySettings.DEBUG_MISSILES) Debug.Log("[BDArmory.MissileLauncher]: CheckMiss trigged by MaxAltitude");
@@ -2319,8 +2489,9 @@ namespace BDArmory.Weapons.Missiles
                         if (launcher.hasRCS) launcher.KillRCS();
                     }
 
-                    var distThreshold = 0.5f * GetBlastRadius();
-                    if (sqrDist < distThreshold * distThreshold) part.Destroy();
+                    // Use the proper logic within the fuze rather than using this
+                    //var distThreshold = 0.5f * GetBlastRadius();
+                    //if (sqrDist < distThreshold * distThreshold) part.Destroy();
                     if (FuseFailed) part.Destroy();
 
                     isTimed = true;
@@ -2352,7 +2523,7 @@ namespace BDArmory.Weapons.Missiles
                         {
                             if (heatTarget.vessel)
                             {
-                                debugGuidanceTarget = $"{heatTarget.vessel.name} {heatTarget.signalStrength}";
+                                debugGuidanceTarget = $"{heatTarget.vessel.vesselName} {heatTarget.signalStrength}";
                             }
                             else if (heatTarget.isDecoy)
                             {
@@ -2374,11 +2545,11 @@ namespace BDArmory.Weapons.Missiles
                             {
                                 if (!BDArmorySettings.RADAR_NOTCHING)
                                 {
-                                    debugGuidanceTarget = $"{radarTarget.vessel.name} sig: {radarTarget.signalStrength};";
+                                    debugGuidanceTarget = $"{radarTarget.vessel.vesselName} sig: {radarTarget.signalStrength};";
                                 }
                                 else
                                 {
-                                    debugGuidanceTarget = $"{radarTarget.vessel.name} sig: {radarTarget.signalStrength}; notchVMod: {radarTarget.notchVMod:F2}; notchRMod: {radarTarget.notchRMod:F2}";
+                                    debugGuidanceTarget = $"{radarTarget.vessel.vesselName} sig: {radarTarget.signalStrength}; notchVMod: {radarTarget.notchVMod:F2}; notchRMod: {radarTarget.notchRMod:F2}";
                                 }
                             }
                             else if (radarTarget.signalStrength > 0)
@@ -2427,7 +2598,12 @@ namespace BDArmory.Weapons.Missiles
                 UpdateTerminalGuidance();
             }
 
-            if (MissileState != MissileStates.Idle && MissileState != MissileStates.Drop) //guidance
+            if (MissileState == MissileStates.Idle)
+            {
+                return;
+            }
+
+            if (MissileState != MissileStates.Drop) //guidance
             {
                 //guidance and attitude stabilisation scales to atmospheric density. //use part.atmDensity
                 float atmosMultiplier = Mathf.Clamp01(2.5f * (float)FlightGlobals.getAtmDensity(FlightGlobals.getStaticPressure(vessel.CoM), FlightGlobals.getExternalTemperature(vessel.CoM), FlightGlobals.currentMainBody));
@@ -2556,14 +2732,16 @@ namespace BDArmory.Weapons.Missiles
                         }
                     }
                     else
-                        aeroTorque = MissileGuidance.DoAeroForces(this, TargetPosition, currLiftArea, currDragArea, .25f, aeroTorque, currMaxTorque, currMaxTorqueAero, 0.1f, MissileGuidance.DefaultLiftCurve, MissileGuidance.DefaultDragCurve, torqueLimiter, torqueMargin);
+                    {
+                        aeroTorque = MissileGuidance.DoAeroForces(this, TargetPosition, currLiftArea, currDragArea, .25f, aeroTorque, currMaxTorque, currMaxTorqueAero, 0.1f, MissileGuidance.DefaultLiftCurve, MissileGuidance.DefaultDragCurve, torqueLimiter, torqueMargin, false);
+                    }
                 }
                 else
                 {
                     CheckMiss();
                     if (aero)
                     {
-                        aeroTorque = MissileGuidance.DoAeroForces(this, TargetPosition, currLiftArea, currDragArea, .25f, aeroTorque, currMaxTorque, currMaxTorqueAero, 0.1f, MissileGuidance.DefaultLiftCurve, MissileGuidance.DefaultDragCurve, torqueLimiter, torqueMargin);
+                        aeroTorque = MissileGuidance.DoAeroForces(this, TargetPosition, currLiftArea, currDragArea, .25f, aeroTorque, currMaxTorque, currMaxTorqueAero, 0.1f, MissileGuidance.DefaultLiftCurve, MissileGuidance.DefaultDragCurve, torqueLimiter, torqueMargin, false);
                     }
                 }
 
@@ -2575,6 +2753,13 @@ namespace BDArmory.Weapons.Missiles
                 if (hasRCS && !guidanceActive)
                 {
                     KillRCS();
+                }
+            }
+            else
+            {
+                if (aero)
+                {
+                    aeroTorque = MissileGuidance.DoAeroForces(this, TargetPosition, currLiftArea, currDragArea, .25f, aeroTorque, currMaxTorque, currMaxTorqueAero, 0.1f, MissileGuidance.DefaultLiftCurve, MissileGuidance.DefaultDragCurve, torqueLimiter, torqueMargin, false);
                 }
             }
 
@@ -2589,7 +2774,7 @@ namespace BDArmory.Weapons.Missiles
 
                 if (!(BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_MISSILES)) return;
                 var distance = (TargetPosition - vessel.CoM).magnitude;
-                debugString.AppendLine($"Target distance: {(distance > 1000 ? $" {distance / 1000:F1} km" : $" {distance:F0} m")}, closing speed: {Vector3.Dot(vessel.Velocity() - TargetVelocity, GetForwardTransform()):F1} m/s");
+                debugString.AppendLine($"Target distance: {(distance > 1000 ? $" {distance / 1000:F1} km" : $" {distance:F0} m")}, closing speed: {Vector3.Dot(vessel.Velocity() - TargetVelocity, GetForwardTransform()):F1} m/s, ttgo: {TimeToImpact:F1} s");
             }
         }
 
@@ -2620,221 +2805,256 @@ namespace BDArmory.Weapons.Missiles
             // check if guidance mode should be changed for terminal phase
             float distanceSqr = (tempTargetPos - vessel.CoM).sqrMagnitude;
 
-            if (terminalGuidanceShouldActivate && !terminalGuidanceActive && (TargetingModeTerminal != TargetingModes.None) && (scanOverride || (distanceSqr < terminalGuidanceDistance * terminalGuidanceDistance)))
+            if (terminalGuidanceShouldActivate)
             {
-                if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher][Terminal Guidance]: missile {GetPartName()} updating targeting mode: {terminalGuidanceType}");
-
-                // Let the primary and terminal guidance mode worry about toggling this...
-                //TargetAcquired = false;
-
-                switch (TargetingModeTerminal)
+                if (_missileType == MissileType.ASWMissile && vessel.altitude > 1) return; //for whatever reason, 90% of the time a splashed down missile doesn't register as vessel.situation = SPLASHED
+                if (!terminalGuidanceActive && (TargetingModeTerminal != TargetingModes.None) && (scanOverride || (distanceSqr < terminalGuidanceDistance * terminalGuidanceDistance)))
                 {
-                    case TargetingModes.Heat:
-                        // gets ground heat targets and after locking one, disallows the lock to break to another target
+                    if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher][Terminal Guidance]: missile {GetPartName()} updating targeting mode: {terminalGuidanceType}");
 
-                        if (activeRadarRange < 0 && torpedo)
-                        {
-                            heatTarget = BDATargetManager.GetAcousticTarget(SourceVessel, vessel, new Ray(vessel.CoM, tempTargetPos - vessel.CoM), TargetSignatureData.noTarget, lockedSensorFOV * 0.5f, heatThreshold, targetCoM, lockedSensorFOVBias, lockedSensorVelocityBias, lockedSensorVelocityMagnitudeBias, lockedSensorMinAngularVelocity,
-                                FiredByWM, targetVessel, IFF: hasIFF);
-                        }
-                        else
-                        {
-                            heatTarget = BDATargetManager.GetHeatTarget(SourceVessel, vessel, new Ray(vessel.CoM, tempTargetPos - vessel.CoM), TargetSignatureData.noTarget, lockedSensorFOV * 0.5f, heatThreshold, frontAspectHeatModifier, uncagedLock, targetCoM, lockedSensorFOVBias, lockedSensorVelocityBias, lockedSensorVelocityMagnitudeBias, lockedSensorMinAngularVelocity, FiredByWM, targetVessel, IFF: hasIFF);
-                        }
+                    // Let the primary and terminal guidance mode worry about toggling this...
+                    //TargetAcquired = false;
 
-                        if (heatTarget.exists && CheckTargetEngagementEnvelope(heatTarget.targetInfo))
-                        {
-                            if (BDArmorySettings.DEBUG_MISSILES)
+                    float tempMaxOffBoresight = terminalMaxOffBoresight > 0 ? terminalMaxOffBoresight : maxOffBoresight;
+
+                    switch (TargetingModeTerminal)
+                    {
+                        case TargetingModes.Heat:
+                            // gets ground heat targets and after locking one, disallows the lock to break to another target
+                            Ray targetRay = new Ray(vessel.CoM, tempTargetPos - vessel.CoM);
+                            Vector3 forward = GetForwardTransform();
+
+                            if (VectorUtils.AnglePreNormalized(targetRay.direction, forward) > tempMaxOffBoresight)
                             {
-                                Debug.Log($"[BDArmory.MissileLauncher][Terminal Guidance]: {(activeRadarRange < 0 && torpedo ? "Acoustic" : "Heat")} target acquired! Position: {heatTarget.position}, {(activeRadarRange < 0 && torpedo ? "Noise" : "Heat")}score: {heatTarget.signalStrength}");
-                            }
-                            TargetAcquired = true;
-                            TargetPosition = heatTarget.position;
-                            TargetVelocity = heatTarget.velocity;
-                            TargetAcceleration = heatTarget.acceleration;
-                            //targetVessel = heatTarget.targetInfo; will mess with AI MissilesAway and potentially result in ripplefired IR missiles against an enemy actively flaring and decoying heaters.
-                            //lockFailTimer = -1; // ensures proper entry into UpdateHeatTarget() -> now done below
-
-                            // Enable terminal guidance and switch to regular heat guidance for next update
-                            terminalGuidanceActive = true;
-
-                            // Adjust heat score based on distance missile will travel in the next update
-                            if (!torpedo && heatTarget.signalStrength > 0)
-                            {
-                                float currentFactor = (1400 * 1400) / Mathf.Clamp((heatTarget.position - vessel.CoM).sqrMagnitude, 90000, 36000000);
-                                Vector3 currVel = vessel.Velocity();
-                                heatTarget.position = heatTarget.position + heatTarget.velocity * Time.fixedDeltaTime;
-                                heatTarget.velocity = heatTarget.velocity + heatTarget.acceleration * Time.fixedDeltaTime;
-                                float futureFactor = (1400 * 1400) / Mathf.Clamp((heatTarget.position - (vessel.CoM + (currVel * Time.fixedDeltaTime))).sqrMagnitude, 90000, 36000000);
-                                heatTarget.signalStrength *= futureFactor / currentFactor;
-                            }
-                        }
-                        else
-                        {
-                            if (BDArmorySettings.DEBUG_MISSILES)
-                            {
-                                Debug.Log($"[BDArmory.MissileLauncher][Terminal Guidance]: Missile heatseeker could not acquire a target lock, {(dumbTerminalGuidance ? "swapping to IR guidance due to dumbTerminalGuidance = true." : "reverting to default guidance.")}");
-                            }
-                        }
-                        break;
-
-                    case TargetingModes.Radar:
-
-                        // pretend we have an active radar seeker for ground targets:
-                        //TargetSignatureData[] scannedTargets = new TargetSignatureData[5];
-                        if (scannedTargets == null) scannedTargets = new TargetSignatureData[BDATargetManager.LoadedVessels.Count];
-                        //TargetSignatureData.ResetTSDArray(ref scannedTargets);
-                        Ray ray = new Ray(vessel.CoM, GetForwardTransform());
-
-                        // Missile's radar has gone active
-                        ActiveRadar = true;
-                        updateRadarCS = true;
-
-                        bool pingRWR = Time.time - lastRWRPing > (RadarUtils.ACTIVE_MISSILE_PING_PERSIST_TIME);
-                        if (pingRWR) lastRWRPing = Time.time;
-
-                        //RadarUtils.UpdateRadarLock(ray, maxOffBoresight, activeRadarMinThresh, ref scannedTargets, 0.4f, true, RadarWarningReceiver.RWRThreatTypes.MissileLock, true);
-                        int numLocked = RadarUtils.RadarUpdateMissileLock(ray, maxOffBoresight, ref scannedTargets, RadarUtils.ACTIVE_MISSILE_PING_PERSIST_TIME, this, pingRWR);
-                        float sqrThresh = terminalGuidanceDistance * terminalGuidanceDistance * 2.25f; // (terminalGuidanceDistance * 1.5f)^2
-
-                        //float smallestAngle = maxOffBoresight;
-                        //TargetSignatureData lockedTarget = TargetSignatureData.noTarget;
-
-                        float currDist = float.PositiveInfinity;
-                        float prevDist = float.PositiveInfinity;
-                        int lockIndex = -1;
-
-                        //if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher][Terminal Guidance]: Active radar found: {scannedTargets.Length} targets.");
-
-                        for (int i = 0; i < scannedTargets.Length; i++)
-                        {
-                            if (i == numLocked) break;
-
-                            if (!scannedTargets[i].exists) continue;
-
-                            if (hasIFF && Team.IsFriendly(scannedTargets[i].Team)) continue;
-
-                            currDist = (scannedTargets[i].predictedPosition - tempTargetPos).sqrMagnitude;
-
-                            //if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher][Terminal Guidance]: Target: {scannedTargets[i].vessel.name} has currDist: {currDist}.");
-
-                            //re-check engagement envelope, only lock appropriate targets
-                            if (currDist < sqrThresh && currDist < prevDist && CheckTargetEngagementEnvelope(scannedTargets[i].targetInfo))
-                            {
-                                prevDist = currDist;
-
-                                lockIndex = i;
+                                break;
                             }
 
-                            //if (!scannedTargets[i].exists)
-                            //    if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher][Terminal Guidance]: Target: {i} doesn't exist!.");
-                            //if (scannedTargets[i].exists && Team.IsFriendly(scannedTargets[i].Team))
-                            //    if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher][Terminal Guidance]: Target: {scannedTargets[i].vessel.name} is friendly, continuing.");
-
-                        }
-
-                        if (lockIndex >= 0)
-                        {
-                            radarTarget = scannedTargets[lockIndex];
-                            TargetAcquired = true;
-                            TargetPosition = radarTarget.predictedPositionWithChaffFactor(chaffEffectivity, chaffNotchVFac, chaffNotchRFac);
-                            TargetVelocity = radarTarget.velocity;
-                            TargetAcceleration = radarTarget.acceleration;
-                            targetGPSCoords = VectorUtils.WorldPositionToGeoCoords(TargetPosition, vessel.mainBody);
-                            terminalGuidanceActive = true;
-
-                            if (weaponClass == WeaponClasses.SLW)
-                                RadarWarningReceiver.PingRWR(new Ray(vessel.CoM, radarTarget.predictedPosition - vessel.CoM), 45, RadarWarningReceiver.RWRThreatTypes.Torpedo, RadarUtils.LAUNCH_PING_PERSIST_TIME, vessel);
+                            if (activeRadarRange < 0 && torpedo)
+                            {
+                                heatTarget = BDATargetManager.GetAcousticTarget(SourceVessel, vessel, targetRay, TargetSignatureData.noTarget, lockedSensorFOV * 0.5f, heatThreshold, targetCoM, lockedSensorFOVBias, lockedSensorVelocityBias, lockedSensorVelocityMagnitudeBias, lockedSensorMinAngularVelocity, FiredByWM, targetVessel, IFF: hasIFF);
+                            }
                             else
-                                RadarWarningReceiver.PingRWR(new Ray(vessel.CoM, radarTarget.predictedPosition - vessel.CoM), 45, RadarWarningReceiver.RWRThreatTypes.MissileLaunch, RadarUtils.LAUNCH_PING_PERSIST_TIME, vessel);
+                            {
+                                heatTarget = BDATargetManager.GetHeatTarget(SourceVessel, vessel, targetRay, TargetSignatureData.noTarget, lockedSensorFOV * 0.5f, heatThreshold, frontAspectHeatModifier, uncagedLock, targetCoM, lockedSensorFOVBias, lockedSensorVelocityBias, lockedSensorVelocityMagnitudeBias, lockedSensorMinAngularVelocity, FiredByWM, targetVessel, IFF: hasIFF);
+                            }
 
-                            if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher][Terminal Guidance]: {shortName}: Pitbull! Radar missileBase has gone active. Radar sig strength: {radarTarget.signalStrength:0.0} - target: {radarTarget.vessel.name}");
-                        }
-                        else
-                        {
-                            // Should not set target data, and instead just use the primary mode's data
-                            /*TargetAcquired = true;
-                            TargetPosition = VectorUtils.GetWorldSurfacePostion(targetGPSCoords, vessel.mainBody); //putting back the GPS target if no radar target found
+                            if (heatTarget.exists && (heatTarget.isDecoy || CheckTargetEngagementEnvelope(heatTarget.targetInfo)))
+                            {
+                                if (BDArmorySettings.DEBUG_MISSILES)
+                                {
+                                    Debug.Log($"[BDArmory.MissileLauncher][Terminal Guidance]: {(activeRadarRange < 0 && torpedo ? "Acoustic" : "Heat")} target acquired! Position: {heatTarget.position}, {(activeRadarRange < 0 && torpedo ? "Noise" : "Heat")}score: {heatTarget.signalStrength}");
+                                }
+                                TargetAcquired = true;
+                                if (!heatTarget.isDecoy)
+                                {
+                                    targetVessel = heatTarget.targetInfo;
+                                }
+                                TargetPosition = heatTarget.position;
+                                TargetVelocity = heatTarget.velocity;
+                                TargetAcceleration = heatTarget.acceleration;
+                                //targetVessel = heatTarget.targetInfo; will mess with AI MissilesAway and potentially result in ripplefired IR missiles against an enemy actively flaring and decoying heaters.
+                                //lockFailTimer = -1; // ensures proper entry into UpdateHeatTarget() -> now done below
+
+                                // Enable terminal guidance and switch to regular heat guidance for next update
+                                terminalGuidanceActive = true;
+
+                                // Adjust heat score based on distance missile will travel in the next update
+                                if (!torpedo && heatTarget.signalStrength > 0)
+                                {
+                                    float currentFactor = (1400 * 1400) / Mathf.Clamp((heatTarget.position - vessel.CoM).sqrMagnitude, 90000, 36000000);
+                                    Vector3 currVel = vessel.Velocity();
+                                    heatTarget.position = heatTarget.position + heatTarget.velocity * Time.fixedDeltaTime;
+                                    heatTarget.velocity = heatTarget.velocity + heatTarget.acceleration * Time.fixedDeltaTime;
+                                    float futureFactor = (1400 * 1400) / Mathf.Clamp((heatTarget.position - (vessel.CoM + (currVel * Time.fixedDeltaTime))).sqrMagnitude, 90000, 36000000);
+                                    heatTarget.signalStrength *= futureFactor / currentFactor;
+                                }
+                            }
+                            else
+                            {
+                                if (BDArmorySettings.DEBUG_MISSILES)
+                                {
+                                    Debug.Log($"[BDArmory.MissileLauncher][Terminal Guidance]: Missile heatseeker could not acquire a target lock, {(dumbTerminalGuidance ? "swapping to IR guidance due to dumbTerminalGuidance = true." : "reverting to default guidance.")}");
+                                }
+                            }
+                            break;
+
+                        case TargetingModes.Radar:
+
+                            // pretend we have an active radar seeker for ground targets:
+                            //TargetSignatureData[] scannedTargets = new TargetSignatureData[5];
+                            if (scannedTargets == null) scannedTargets = new TargetSignatureData[BDATargetManager.LoadedVessels.Count];
+                            //TargetSignatureData.ResetTSDArray(ref scannedTargets);
+                            Ray ray = new Ray(vessel.CoM, GetForwardTransform());
+
+                            if (!ActiveRadar)
+                            {
+                                updateRadarCS = true;
+                            }
+                            // Missile's radar has gone active
+                            ActiveRadar = true;
+
+                            bool pingRWR = Time.time >= nextRWRPing;
+                            if (pingRWR) nextRWRPing = Time.time + RadarUtils.ACTIVE_MISSILE_PING_PERSIST_TIME;
+
+                            //RadarUtils.UpdateRadarLock(ray, maxOffBoresight, activeRadarMinThresh, ref scannedTargets, 0.4f, true, RadarWarningReceiver.RWRThreatTypes.MissileLock, true);
+                            int numLocked = RadarUtils.RadarUpdateMissileLock(ray, tempMaxOffBoresight, ref scannedTargets, RadarUtils.ACTIVE_MISSILE_PING_PERSIST_TIME, this, pingRWR);
+                            float sqrThresh = terminalGuidanceDistance * terminalGuidanceDistance * 2.25f; // (terminalGuidanceDistance * 1.5f)^2
+
+                            //float smallestAngle = maxOffBoresight;
+                            //TargetSignatureData lockedTarget = TargetSignatureData.noTarget;
+
+                            float currDist = float.PositiveInfinity;
+                            float prevDist = float.PositiveInfinity;
+                            int lockIndex = -1;
+
+                            //if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher][Terminal Guidance]: Active radar found: {scannedTargets.Length} targets.");
+
+                            for (int i = 0; i < scannedTargets.Length; i++)
+                            {
+                                if (i == numLocked) break;
+
+                                if (!scannedTargets[i].exists) continue;
+
+                                if (hasIFF && Team.IsFriendly(scannedTargets[i].Team)) continue;
+
+                                currDist = (scannedTargets[i].predictedPosition - tempTargetPos).sqrMagnitude;
+
+                                //if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher][Terminal Guidance]: Target: {scannedTargets[i].vessel.vesselName} has currDist: {currDist}.");
+
+                                //re-check engagement envelope, only lock appropriate targets
+                                if (currDist < sqrThresh && currDist < prevDist && CheckTargetEngagementEnvelope(scannedTargets[i].targetInfo))
+                                {
+                                    prevDist = currDist;
+
+                                    lockIndex = i;
+                                }
+
+                                //if (!scannedTargets[i].exists)
+                                //    if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher][Terminal Guidance]: Target: {i} doesn't exist!.");
+                                //if (scannedTargets[i].exists && Team.IsFriendly(scannedTargets[i].Team))
+                                //    if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher][Terminal Guidance]: Target: {scannedTargets[i].vessel.vesselName} is friendly, continuing.");
+
+                            }
+
+                            if (lockIndex >= 0)
+                            {
+                                TargetAcquired = true;
+                                radarTarget = scannedTargets[lockIndex];
+                                targetVessel = radarTarget.targetInfo;
+                                TargetPosition = radarTarget.predictedPositionWithChaffFactor(chaffEffectivity, chaffNotchVFac, chaffNotchRFac);
+                                TargetVelocity = radarTarget.velocity;
+                                TargetAcceleration = radarTarget.acceleration;
+                                targetGPSCoords = VectorUtils.WorldPositionToGeoCoords(TargetPosition, vessel.mainBody);
+                                terminalGuidanceActive = true;
+
+                                if (weaponClass == WeaponClasses.SLW && vessel.Splashed)
+                                    RadarWarningReceiver.PingRWR(new Ray(vessel.CoM, radarTarget.predictedPosition - vessel.CoM), 45, RadarWarningReceiver.RWRThreatTypes.Torpedo, RadarUtils.LAUNCH_PING_PERSIST_TIME, vessel);
+                                else if (weaponClass != WeaponClasses.SLW && !vessel.IsUnderwater())
+                                    RadarWarningReceiver.PingRWR(new Ray(vessel.CoM, radarTarget.predictedPosition - vessel.CoM), 45, RadarWarningReceiver.RWRThreatTypes.MissileLaunch, RadarUtils.LAUNCH_PING_PERSIST_TIME, vessel);
+
+                                if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher][Terminal Guidance]: {shortName} with UUID: {vessel.id}: Pitbull! Radar missileBase has gone active. Radar sig strength: {radarTarget.signalStrength:0.0} - target: {radarTarget.Name()} with UUID: {radarTarget.ID()}");
+                            }
+                            else
+                            {
+                                // Should not set target data, and instead just use the primary mode's data
+                                /*TargetAcquired = true;
+                                TargetPosition = VectorUtils.GetWorldSurfacePostion(targetGPSCoords, vessel.mainBody); //putting back the GPS target if no radar target found
+                                TargetVelocity = Vector3.zero;
+                                TargetAcceleration = Vector3.zero;
+                                //targetGPSCoords = VectorUtils.WorldPositionToGeoCoords(TargetPosition, vessel.mainBody); //tgtPos/tgtGPS should really be not set here, so the last valid postion/coords are used, in case of non-GPS primary guidance
+                                radarTarget = TargetSignatureData.noTarget;*/
+                                if (activeRadarRange > 0f && radarLOAL)
+                                {
+                                    radarLOALSearching = true;
+                                }
+                                if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher][Terminal Guidance]: Missile radar could not acquire a target lock - {(dumbTerminalGuidance ? $"swapping to radar guidance with radarLOAL: {radarLOAL} due to dumbTerminalGuidance = true." : "reverting to default guidance.")}");
+                            }
+                            break;
+
+                        case TargetingModes.Laser:
+                            // not very useful, currently unsupported!
+                            break;
+
+                        case TargetingModes.Gps:
+                            // from gps to gps -> no actions need to be done!
+                            break;
+                        case TargetingModes.Inertial:
+                            // Not sure *why* you'd use this for TerminalGuidance, but ok...
+                            TargetAcquired = true;
+                            if (targetVessel != null)
+                            {
+                                TargetPosition = VectorUtils.GetWorldSurfacePostion(MissileGuidance.GetAirToAirFireSolution(this, TargetPosition, TargetVelocity), vessel.mainBody);
+                                TargetINSCoords = targetGPSCoords;
+                                TimeOfLastINS = Time.time;
+                            }
                             TargetVelocity = Vector3.zero;
                             TargetAcceleration = Vector3.zero;
-                            //targetGPSCoords = VectorUtils.WorldPositionToGeoCoords(TargetPosition, vessel.mainBody); //tgtPos/tgtGPS should really be not set here, so the last valid postion/coords are used, in case of non-GPS primary guidance
-                            radarTarget = TargetSignatureData.noTarget;*/
-                            if (activeRadarRange > 0f && radarLOAL)
-                            {
-                                radarLOALSearching = true;
-                            }
-                            if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher][Terminal Guidance]: Missile radar could not acquire a target lock - {(dumbTerminalGuidance ? $"swapping to radar guidance with radarLOAL: {radarLOAL} due to dumbTerminalGuidance = true." : "reverting to default guidance.")}");
-                        }
-                        break;
+                            terminalGuidanceActive = true;
+                            break;
 
-                    case TargetingModes.Laser:
-                        // not very useful, currently unsupported!
-                        break;
-
-                    case TargetingModes.Gps:
-                        // from gps to gps -> no actions need to be done!
-                        break;
-                    case TargetingModes.Inertial:
-                        // Not sure *why* you'd use this for TerminalGuidance, but ok...
-                        TargetAcquired = true;
-                        if (targetVessel != null)
+                        case TargetingModes.AntiRad:
+                            TargetAcquired = true;
+                            targetGPSCoords = VectorUtils.WorldPositionToGeoCoords(TargetPosition, vessel.mainBody); // Set the GPS coordinates from the current target position.
+                            SetAntiRadTargeting(); //should then already work automatically via OnReceiveRadarPing
+                            if (BDArmorySettings.DEBUG_MISSILES) Debug.Log("[BDArmory.MissileLauncher][Terminal Guidance]: Antiradiation mode set! Waiting for radar signals...");
+                            terminalGuidanceActive = true;
+                            break;
+                    }
+                    if (dumbTerminalGuidance || terminalGuidanceActive)
+                    {
+                        // De-activate active radar if it's active
+                        if (TargetingMode == TargetingModes.Radar && TargetingModeTerminal != TargetingModes.Radar)
                         {
-                            TargetPosition = VectorUtils.GetWorldSurfacePostion(MissileGuidance.GetAirToAirFireSolution(this, TargetPosition, TargetVelocity), vessel.mainBody);
-                            TargetINSCoords = targetGPSCoords;
-                            TimeOfLastINS = Time.time;
+                            ActiveRadar = false;
+                            radarLOALSearching = false;
+                            updateRadarCS = true;
                         }
-                        TargetVelocity = Vector3.zero;
-                        TargetAcceleration = Vector3.zero;
-                        terminalGuidanceActive = true;
-                        break;
 
-                    case TargetingModes.AntiRad:
-                        TargetAcquired = true;
-                        targetGPSCoords = VectorUtils.WorldPositionToGeoCoords(TargetPosition, vessel.mainBody); // Set the GPS coordinates from the current target position.
-                        SetAntiRadTargeting(); //should then already work automatically via OnReceiveRadarPing
-                        if (BDArmorySettings.DEBUG_MISSILES) Debug.Log("[BDArmory.MissileLauncher][Terminal Guidance]: Antiradiation mode set! Waiting for radar signals...");
+                        TargetingMode = TargetingModeTerminal;
+                        if (terminalSeekerTimeout >= 0)
+                        {
+                            seekerTimeout = terminalSeekerTimeout;
+                        }
+                        maxOffBoresight = tempMaxOffBoresight;
                         terminalGuidanceActive = true;
-                        break;
-                }
-                if (dumbTerminalGuidance || terminalGuidanceActive)
-                {
-                    // De-activate active radar if it's active
-                    if (TargetingMode == TargetingModes.Radar && TargetingModeTerminal != TargetingModes.Radar)
-                    {
-                        ActiveRadar = false;
-                        radarLOALSearching = false;
-                        updateRadarCS = true;
+                        terminalGuidanceShouldActivate = false;
+                        _lockFailTimer = -1; // Reset lockFailTimer
                     }
-
-                    TargetingMode = TargetingModeTerminal;
-                    if (terminalSeekerTimeout >= 0)
-                    {
-                        seekerTimeout = terminalSeekerTimeout;
-                    }
-                    terminalGuidanceActive = true;
-                    terminalGuidanceShouldActivate = false;
-                    _lockFailTimer = -1; // Reset lockFailTimer
                 }
             }
         }
 
         void UpdateThrustForces()
         {
-            if (MissileState == MissileStates.PostThrust) return;
-            if (weaponClass == WeaponClasses.SLW && FlightGlobals.getAltitudeAtPos(vessel.CoM) > 0) return; //#710, no torp thrust out of water
-            if (currentThrust * Throttle > 0)
+            if (parachuteActive)
             {
-                if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_MISSILES)
+                if (part.vessel.speed > 10 && vessel.atmDensity > 0.1) //TODO: get how KSP does parachutes from Doc's decompile - this works... mostly, though if the vessel vel si too low when the parachute begins it freaks out and gets Krakened
                 {
-                    debugString.AppendLine($"Missile thrust= {currentThrust * Throttle:F3} kN");
-                    debugString.AppendLine($"Missile mass= {part.mass * 1000f:F1} kg");
+                    var speedFraction = (float)part.vessel.speed / 10;
+                    speedFraction = Mathf.Min(speedFraction, 2);
+                    float frictionCoeff = speedFraction * speedFraction * speedFraction * parachuteDrag * (float)vessel.atmDensity; //at maxSpeed, have friction be 100% of vessel's engines thrust
+                    part.Rigidbody.AddForceAtPosition((parachuteCanopy.transform.forward * frictionCoeff), parachuteCanopy.transform.position + parachuteCanopy.transform.forward * 2, ForceMode.Acceleration);
                 }
-                part.rb.AddRelativeForce(currentThrust * Throttle * Vector3.forward);
+            }
+            else
+            {
+                if (MissileState == MissileStates.PostThrust) return;
+                if ((weaponClass == WeaponClasses.SLW || (_missileType == MissileType.ASWMissile && MissileState == MissileStates.Cruise)) && vessel.altitude > 0) return; //#710, no torp thrust out of water
+                if (currentThrust * Throttle > 0)
+                {
+                    if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_MISSILES)
+                    {
+                        debugString.AppendLine($"Missile thrust= {currentThrust * Throttle:F3} kN; Stage: {MissileState}");
+                        debugString.AppendLine($"Missile mass= {part.mass * 1000f:F1} kg");
+                    }
+                    part.rb.AddRelativeForce(currentThrust * Throttle * Vector3.forward);
+                }
             }
         }
 
         IEnumerator MissileRoutine()
         {
+            bool clustermissile = multiLauncher && multiLauncher.isLaunchedClusterMissile;
             MissileState = MissileStates.Drop;
             if (engineFailureRate > 0f)
                 if (UnityEngine.Random.Range(0f, 1f) < engineFailureRate)
@@ -2849,20 +3069,22 @@ namespace BDArmory.Weapons.Missiles
             yield return new WaitForSecondsFixed(dropTime);
             if (animStates != null) StartCoroutine(FlightAnimRoutine());
             yield return StartCoroutine(BoostRoutine());
-
+            if (hasParachute && _missileType == MissileType.ASWMissile && !clustermissile)
+                yield return StartCoroutine(ParachuteRoutine());
             yield return new WaitForSecondsFixed(cruiseDelay);
             if (cruiseRangeTrigger > 0)
                 yield return new WaitUntilFixed(checkCruiseRangeTrigger);
 
             if (cruiseStates != null) StartCoroutine(CruiseAnimRoutine());
             yield return StartCoroutine(CruiseRoutine());
+            if (hasParachute && _missileType != MissileType.ASWMissile || clustermissile) StartCoroutine(ParachuteRoutine());
         }
 
         bool checkCruiseRangeTrigger()
         {
             float sqrRange = (TargetPosition - part.rb.position).sqrMagnitude;
 
-            if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher]: Check cruise range trigger range: {BDAMath.Sqrt(sqrRange)}");
+            //if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher]: Check cruise range trigger range: {BDAMath.Sqrt(sqrRange)}");
 
             if (sqrRange < cruiseRangeTrigger * cruiseRangeTrigger || (!vessel.InVacuum() && vessel.Velocity().sqrMagnitude < optimumAirspeed * optimumAirspeed * 0.5625f))
             {
@@ -2893,9 +3115,6 @@ namespace BDArmory.Weapons.Missiles
             {
                 deployed = true;
 
-                applyDeployedLiftDrag();
-                MissileGuidance.setupTorqueAoALimit(this, currLiftArea, currDragArea);
-
                 using (var anim = deployStates.AsEnumerable().GetEnumerator())
                     while (anim.MoveNext())
                     {
@@ -2903,6 +3122,10 @@ namespace BDArmory.Weapons.Missiles
                         anim.Current.enabled = true;
                         anim.Current.speed = 1;
                     }
+
+                updateRadarCS = true;
+                applyDeployedLiftDrag();
+                MissileGuidance.setupTorqueAoALimit(this, currLiftArea, currDragArea);
             }
         }
 
@@ -2945,9 +3168,6 @@ namespace BDArmory.Weapons.Missiles
             {
                 deployed = true;
 
-                applyDeployedLiftDrag(true);
-                MissileGuidance.setupTorqueAoALimit(this, currLiftArea, currDragArea);
-
                 using (var anim = cruiseStates.AsEnumerable().GetEnumerator())
                     while (anim.MoveNext())
                     {
@@ -2955,6 +3175,10 @@ namespace BDArmory.Weapons.Missiles
                         anim.Current.enabled = true;
                         anim.Current.speed = 1;
                     }
+
+                updateRadarCS = true;
+                applyDeployedLiftDrag(true);
+                MissileGuidance.setupTorqueAoALimit(this, currLiftArea, currDragArea);
             }
         }
         IEnumerator FlightAnimRoutine()
@@ -2980,10 +3204,99 @@ namespace BDArmory.Weapons.Missiles
                     }
             }
         }
+
+        IEnumerator ParachuteRoutine()
+        {
+            bool oldUseSimpleDrag = useSimpleDrag;
+            currentThrust = 0;
+            //guidanceActive = false;
+            if (parachuteSemiState == null)
+            {
+                //if (BDArmorySettings.DEBUG_MISSILES) 
+                Debug.LogWarning("[BDArmory.MissileLauncher]: parachuteSemiState was null, aborting AnimRoutine.");
+                //yield break;
+            }
+            yield return new WaitUntilFixed(() => vessel == null || BodyUtils.GetRadarAltitudeAtPos(vessel.CoM) <= parachuteTriggerAlt * 1.5f); //TODO better trigger condition?
+            if (parachuteCap)
+            {
+                parachuteCap.AddComponent<DecoupledBooster>().DecoupleBooster(part.rb.velocity, boosterDecoupleSpeed);
+            }
+            var wait = new WaitForFixedUpdate();
+            yield return wait;
+            parachuteActive = true;
+            parachuteDrag /= 4; //have separate semi-deployed and full deployed drag values? This is good enough for now
+            while (parachuteSemiState.normalizedTime < 1)
+            {
+                parachuteSemiState.speed = 1;
+                yield return wait;
+            }
+            parachuteSemiState.normalizedTime = 1;
+            yield return new WaitUntilFixed(() => vessel == null || BodyUtils.GetRadarAltitudeAtPos(vessel.CoM) <= parachuteTriggerAlt); //FIXME need better trigger condition
+            if (parachuteState == null)
+            {
+                //if (BDArmorySettings.DEBUG_MISSILES) 
+                Debug.LogWarning("[BDArmory.MissileLauncher]: parachuteStates was null, aborting AnimRoutine.");
+                //yield break;
+            }
+            if (vessel.atmDensity > 0.1) //only have parachute fully deploy instead of trail in atmo
+            {
+                part.crashTolerance = waterImpactTolerance;
+                parachuteDrag *= 4;
+                while (parachuteState.normalizedTime < 1)
+                {
+                    parachuteState.speed = 1;
+                    yield return wait;
+                }
+                parachuteState.normalizedTime = 1;
+            }
+            yield return new WaitUntilFixed(() => vessel == null || vessel.LandedOrSplashed || vessel.altitude < 1); //alt trigger due to inconsistent recognition/setting of vessel.situation = Splashed
+            parachuteActive = false;
+            parachuteSemiState.normalizedTime = 0;
+            parachuteState.normalizedTime = 0;
+            parachuteCanopy.transform.localScale = Vector3.zero;
+            //guidanceActive = true;
+            if (vessel == null || (weaponClass == WeaponClasses.SLW && vessel.Landed)) Detonate(); //have this solely be for SLW, if someone wants to make FASCAM/aerial deployed mine munitions?
+            //else if splashed
+            if (_missileType == MissileType.ASWMissile)
+            {
+                if (multiLauncher && multiLauncher.isLaunchedClusterMissile)
+                {
+                    Detonate(); //fire off submunition torpedo
+                }
+                else
+                {
+                    torpedo = true;
+                    deployed = false;
+                    useSimpleDrag = oldUseSimpleDrag;
+                    weaponClass = WeaponClasses.SLW;
+                    _missileType = MissileType.Torpedo;
+                    GuidanceMode = GuidanceModes.SLW;
+                    yield return new WaitForSecondsFixed(0.5f);
+                    part.crashTolerance = 1;
+                }
+            }
+            else if (_missileType == MissileType.DropSensor)
+            {
+                guidanceActive = false;
+                targetVessel = null; //remove from firedMissiles tracking to free up the Ai to fire torps or w/e
+                weaponClass = WeaponClasses.Bomb;
+                GuidanceMode = GuidanceModes.None;
+            }
+            else //if (weaponClass == WeaponClasses.Bomb)
+            {
+                if (DetonationDistance == 0) Detonate(); //basic impact bombs
+                _missileType = MissileType.Mine;
+                guidanceActive = false;
+                targetVessel = null; //remove from firedMissiles tracking to free up the slot for other ordnance
+                DetonationDistanceState = DetonationDistanceStates.CheckingProximity;
+                isTimed = true;
+                detonationTime = Time.time - TimeFired + detonationTime; 
+            }           
+        }
         IEnumerator updateCrashTolerance()
         {
             yield return new WaitForSecondsFixed(0.5f); //wait half sec after boost motor fires, then set crashTolerance to 1. Torps have already waited until splashdown before this is called.
-            part.crashTolerance = 1;
+            part.crashTolerance = (_missileType == MissileType.DropSensor) ? waterImpactTolerance : 1; //ideally these would have a parachute or similar...
             if (useSimpleDragTemp)
             {
                 yield return new WaitForSecondsFixed((clearanceLength * 1.2f) / 2);
@@ -2997,7 +3310,7 @@ namespace BDArmory.Weapons.Missiles
         }
         IEnumerator BoostRoutine()
         {
-            if (weaponClass == WeaponClasses.SLW && FlightGlobals.getAltitudeAtPos(vessel.CoM) > 0)
+            if ((weaponClass == WeaponClasses.SLW || _missileType == MissileType.DropSensor) && vessel.altitude > 0) //no torpedo/depthcharge thrust in air
             {
                 yield return new WaitUntilFixed(() => vessel == null || vessel.LandedOrSplashed);//don't start torpedo thrust until underwater
                 if (vessel == null || vessel.Landed) Detonate(); //dropping torpedoes over land is just going to turn them into heavy, expensive bombs...
@@ -3007,7 +3320,6 @@ namespace BDArmory.Weapons.Missiles
                 burnRate = boostTime > 0 ? boosterFuelMass / boostTime * Time.fixedDeltaTime : 0;
                 burnedFuelMass = 0f;
             }
-
             StartBoost();
             StartCoroutine(updateCrashTolerance());
 
@@ -3064,7 +3376,7 @@ namespace BDArmory.Weapons.Missiles
                     while (gpe.MoveNext())
                     {
                         if (gpe.Current == null) continue;
-                        if ((!vessel.InVacuum() && Throttle > 0) && weaponClass != WeaponClasses.SLW || (weaponClass == WeaponClasses.SLW && FlightGlobals.getAltitudeAtPos(vessel.CoM) < 0)) //#710
+                        if ((!vessel.InVacuum() && Throttle > 0) && weaponClass != WeaponClasses.SLW || (weaponClass == WeaponClasses.SLW && vessel.altitude < 0)) //#710
                         {
                             if (Throttle == 0 || thrust == 0)
                                 gpe.Current.emit = false;
@@ -3178,6 +3490,8 @@ namespace BDArmory.Weapons.Missiles
 
             if (decoupleBoosters)
             {
+                updateRadarCS = true;
+
                 // We only apply any lift/drag area changes if parsedLiftArea[1] is valid
                 if (parsedLiftArea[1] >= 0f)
                 {
@@ -3270,16 +3584,16 @@ namespace BDArmory.Weapons.Missiles
                         }
                         emitter.Current.maxSize = Mathf.Clamp01(Throttle / Mathf.Clamp((float)vessel.atmDensity, 0.2f, 1f));
                         */
-                        if (weaponClass != WeaponClasses.SLW || (weaponClass == WeaponClasses.SLW && FlightGlobals.getAltitudeAtPos(vessel.CoM) < 0)) //#710
+                        if ((weaponClass == WeaponClasses.SLW || _missileType == MissileType.ASWMissile) && vessel.altitude > 0) //#710, no torp thrust out of water
+                        {
+                            emitter.Current.emit = false; // #710, shut down thrust FX for torps out of water
+                        }
+                        else
                         {
                             if (Throttle == 0 || cruiseThrust == 0)
                                 emitter.Current.emit = false;
                             else
                                 emitter.Current.emit = true;
-                        }
-                        else
-                        {
-                            emitter.Current.emit = false; // #710, shut down thrust FX for torps out of water
                         }
                     }
 
@@ -3287,7 +3601,11 @@ namespace BDArmory.Weapons.Missiles
                     while (gpe.MoveNext())
                     {
                         if (gpe.Current == null) continue;
-                        if (weaponClass != WeaponClasses.SLW || (weaponClass == WeaponClasses.SLW && FlightGlobals.getAltitudeAtPos(vessel.CoM) < 0)) //#710
+                        if ((weaponClass == WeaponClasses.SLW || _missileType == MissileType.ASWMissile) && vessel.altitude > 0) //#710, no torp thrust out of water
+                        {
+                            gpe.Current.emit = false; // #710, shut down thrust FX for torps out of water
+                        }
+                        else
                         {
                             if (Throttle == 0 || cruiseThrust == 0)
                                 gpe.Current.emit = false;
@@ -3297,10 +3615,6 @@ namespace BDArmory.Weapons.Missiles
                                 gpe.Current.emit = true;
                                 gpe.Current.pEmitter.worldVelocity = 2 * ParticleTurbulence.flareTurbulence;
                             }
-                        }
-                        else
-                        {
-                            gpe.Current.emit = false;
                         }
                     }
 
@@ -3326,7 +3640,6 @@ namespace BDArmory.Weapons.Missiles
             }
 
             currentThrust = spoolEngine ? 0 : cruiseThrust;
-
             // Set the cruise value
             if (parsedMaxTorque[1] >= 0)
                 currMaxTorque = parsedMaxTorque[1];
@@ -3440,6 +3753,12 @@ namespace BDArmory.Weapons.Missiles
         public float beamLeadFactor = 0.5f;
 
         [KSPField]
+        public float beamLeadMinAlt = -1f;
+
+        [KSPField]
+        public float beamWidth = -1f;
+
+        [KSPField]
         public float beamgDeadzone = -1f;
 
         Ray previousBeam;
@@ -3541,17 +3860,17 @@ namespace BDArmory.Weapons.Missiles
                 switch (GuidanceMode)
                 {
                     case GuidanceModes.CLOS:
-                        target = MissileGuidance.GetCLOSTarget(sensorPos, vessel.CoM, vessel.Velocity(), TargetPosition, targetVel, beamCorrectionFactor, tempPronavGain, beamgDeadzone, out currgLimit);
+                        target = MissileGuidance.GetCLOSTarget(sensorPos, vessel.CoM, vessel.Velocity(), TargetPosition, targetVel, beamCorrectionFactor, tempPronavGain, beamgDeadzone, beamWidth, out currgLimit);
                         break;
                     case GuidanceModes.CLOSThreePoint:
-                        target = MissileGuidance.GetThreePointTarget(sensorPos, sensorVel, vessel.CoM, vessel.Velocity(), TargetPosition, targetVel, beamCorrectionFactor, tempPronavGain, beamgDeadzone, out currgLimit);
+                        target = MissileGuidance.GetThreePointTarget(sensorPos, sensorVel, vessel.CoM, vessel.Velocity(), TargetPosition, targetVel, beamCorrectionFactor, tempPronavGain, beamgDeadzone, beamWidth, out currgLimit);
                         break;
                     case GuidanceModes.CLOSLead:
-                        target = MissileGuidance.GetCLOSLeadTarget(sensorPos, sensorVel, vessel.CoM, vessel.Velocity(), TargetPosition, targetVel, beamCorrectionFactor, tempPronavGain, beamgDeadzone, beamLeadFactor, out currgLimit, this);
+                        target = MissileGuidance.GetCLOSLeadTarget(sensorPos, sensorVel, vessel.CoM, vessel.Velocity(), TargetPosition, targetVel, beamCorrectionFactor, tempPronavGain, beamgDeadzone, beamWidth, beamLeadFactor, beamLeadMinAlt, out currgLimit, this);
                         break;
 
                     default:
-                        target = MissileGuidance.GetCLOSTarget(sensorPos, vessel.CoM, vessel.Velocity(), TargetPosition, targetVel, beamCorrectionFactor, tempPronavGain, beamgDeadzone, out currgLimit);
+                        target = MissileGuidance.GetCLOSTarget(sensorPos, vessel.CoM, vessel.Velocity(), TargetPosition, targetVel, beamCorrectionFactor, tempPronavGain, beamgDeadzone, beamWidth, out currgLimit);
                         break;
                 }
                 
@@ -3573,7 +3892,7 @@ namespace BDArmory.Weapons.Missiles
         {
             if (this._guidance == null)
             {
-                this._guidance = new CruiseGuidance(this, invManeuvergLimit);
+                this._guidance = new CruiseGuidance(this, GetInvManeuvergLimit(0));
             }
 
             Vector3 cruiseTarget = TargetPosition;
@@ -3612,18 +3931,23 @@ namespace BDArmory.Weapons.Missiles
             CheckMiss();
         }
 
+        float loftSin = -2f;
+        float kappaTermSin = -2f;
+        public readonly SmoothingV3 TargetAccelMovingAverage = new();
+
         void AAMGuidance()
         {
             Vector3 aamTarget = TargetPosition;
             float currgLimit = -1f;
             float currAoALimit = -1f;
+            bool gCommand = false;
 
             if (TargetAcquired)
             {
                 if (warheadType == WarheadTypes.ContinuousRod) //Have CR missiles target slightly above target to ensure craft caught in planar blast AOE
                 {
                     // If target is above, the we offset below, if target is below, we offset above
-                    TargetPosition += vessel.up * (Mathf.Sign(Vector3.Dot(vessel.CoM - TargetPosition, vessel.up)) * (blastRadius > 0f ? Mathf.Min(blastRadius / 3f, DetonationDistance / 3f) : 5f));
+                    TargetPosition += (Mathf.Sign(Vector3.Dot(vessel.CoM - TargetPosition, vessel.up)) * (blastRadius > 0f ? Mathf.Min(blastRadius / 3f, DetonationDistance / 3f) : 5f)) * vessel.up;
                 }
                 DrawDebugLine(vessel.CoM + (part.rb.velocity * Time.fixedDeltaTime), TargetPosition);
 
@@ -3635,6 +3959,7 @@ namespace BDArmory.Weapons.Missiles
                             float tempPronavGain = pronavGain > 0 ? pronavGain : pronavGainCurve.Evaluate(Vector3.Distance(TargetPosition, vessel.CoM));
 
                             aamTarget = MissileGuidance.GetAPNTarget(TargetPosition, TargetVelocity, TargetAcceleration, vessel, tempPronavGain, out timeToImpact, out currgLimit);
+                            gCommand = true;
                             TimeToImpact = timeToImpact;
                             break;
                         }
@@ -3644,6 +3969,7 @@ namespace BDArmory.Weapons.Missiles
                             float tempPronavGain = pronavGain > 0 ? pronavGain : pronavGainCurve.Evaluate(Vector3.Distance(TargetPosition, vessel.CoM));
 
                             aamTarget = MissileGuidance.GetPNTarget(TargetPosition, TargetVelocity, vessel, tempPronavGain, out timeToImpact, out currgLimit);
+                            gCommand = true;
                             TimeToImpact = timeToImpact;
                             break;
                         }
@@ -3651,8 +3977,9 @@ namespace BDArmory.Weapons.Missiles
                         {
                             float targetAlt = FlightGlobals.getAltitudeAtPos(TargetPosition);
 
-                            if (TimeToImpact == float.PositiveInfinity)
+                            if (loftState < LoftStates.Boost)
                             {
+                                loftSin = Mathf.Sin(LoftAngle * Mathf.Deg2Rad);
                                 // If the missile is not in a vaccuum, is above LoftMinAltitude and has an angle to target below the climb angle (or 90 - climb angle if climb angle > 45) (in this case, since it's angle from the vertical the check is if it's > 90f - LoftAngle) and is either is at a lower altitude than targetAlt + LoftAltitudeAdvMax or further than LoftRangeOverride, then loft.
                                 if (!vessel.InVacuum() && (SourceVessel.Landed || vessel.altitude >= LoftMinAltitude) && VectorUtils.Angle(TargetPosition - vessel.CoM, vessel.upAxis) > Mathf.Min(LoftAngle, 90f - LoftAngle) && ((vessel.altitude - targetAlt <= LoftAltitudeAdvMax) || (TargetPosition - vessel.CoM).sqrMagnitude > (LoftRangeOverride * LoftRangeOverride))) loftState = LoftStates.Boost;
                                 else loftState = LoftStates.Terminal;
@@ -3661,18 +3988,18 @@ namespace BDArmory.Weapons.Missiles
                             float tempPronavGain = pronavGain > 0 ? pronavGain : pronavGainCurve.Evaluate(Vector3.Distance(TargetPosition, vessel.CoM));
 
                             //aamTarget = MissileGuidance.GetAirToAirLoftTarget(TargetPosition, TargetVelocity, TargetAcceleration, vessel, targetAlt, LoftMaxAltitude, LoftRangeFac, LoftAltComp, LoftVelComp, LoftAngle, LoftTermAngle, terminalHomingRange, ref loftState, out float currTimeToImpact, out float rangeToTarget, optimumAirspeed);
-                            aamTarget = MissileGuidance.GetAirToAirLoftTarget(TargetPosition, TargetVelocity, TargetAcceleration, vessel, targetAlt, LoftMaxAltitude, LoftRangeFac, LoftVertVelComp, LoftVelComp, LoftAngle, LoftTermAngle, terminalHomingRange, maneuvergLimit, invManeuvergLimit, ref loftState, out float currTimeToImpact, out currgLimit, out float rangeToTarget, homingModeTerminal, tempPronavGain, optimumAirspeed);
+                            aamTarget = MissileGuidance.GetAirToAirLoftTarget(TargetPosition, TargetVelocity, TargetAcceleration, vessel, targetAlt, LoftMaxAltitude, LoftRangeFac, LoftVertVelComp, LoftVelComp, LoftAngle, LoftTermAngle, terminalHomingRange, GetManeuvergLimit(0), GetInvManeuvergLimit(0), ref loftState, out float currTimeToImpact, out currgLimit, out float rangeToTarget, homingModeTerminal, tempPronavGain, optimumAirspeed);
 
                             //float fac = (1 - (rangeToTarget - terminalHomingRange - 100f) / Mathf.Clamp(terminalHomingRange * 4f, 5000f, 25000f));
 
                             //if (loftState > LoftStates.Boost)
                             //    maxAoA = Mathf.Clamp(initMaxAoA * fac, 4f, initMaxAoA);
                             if (loftState == LoftStates.Midcourse)
-                                currAoALimit = 30f;
+                                currAoALimit = MissileGuidance.AoALDMax;
 
                             TimeToImpact = currTimeToImpact;
 
-                            if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher]: AAM Loft TTGO: [{TimeToImpact:G3}]. Currently State: {loftState}. Fly to: [{aamTarget}]. Target Position: [{TargetPosition}]. Max AoA: [{maxAoA:G3}]");
+                            //if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher]: AAM Loft TTGO: [{TimeToImpact:G3}]. Currently State: {loftState}. Fly to: [{aamTarget}]. Target Position: [{TargetPosition}]. Max AoA: [{maxAoA:G3}]");
                             break;
                         }
                     case GuidanceModes.AAMPure:
@@ -3697,23 +4024,38 @@ namespace BDArmory.Weapons.Missiles
 
                     case GuidanceModes.Kappa:
                         {
-                            aamTarget = MissileGuidance.GetKappaTarget(TargetPosition, TargetVelocity, this, MissileState == MissileStates.PostThrust ? 0f : currentThrust * Throttle, kappaAngle, LoftRangeFac, LoftVertVelComp, FlightGlobals.getAltitudeAtPos(TargetPosition), terminalHomingRange, LoftAngle, LoftTermAngle, LoftRangeOverride, LoftMaxAltitude, out timeToImpact, out currgLimit, ref loftState);
+                            if (loftState < LoftStates.Boost)
+                            {
+                                loftSin = Mathf.Sin(LoftAngle * Mathf.Deg2Rad);
+                                kappaTermSin = Mathf.Sin(LoftTermAngle * Mathf.Deg2Rad);
+                                loftState = LoftStates.Boost;
+                            }
+                            float alpha = Mathf.Max(1f - BDAMath.Sqrt(Vector3.Distance(TargetPosition, vessel.CoM)) / 256f, 0.1f);
+                            TargetAccelMovingAverage.Update(TargetAcceleration, alpha * alpha);
+                            aamTarget = MissileGuidance.GetKappaTarget(TargetPosition, TargetVelocity, TargetAccelMovingAverage.Value, this, MissileState == MissileStates.PostThrust ? 0f : currentThrust * Throttle, kappaAngle, LoftRangeFac, LoftVertVelComp, FlightGlobals.getAltitudeAtPos(TargetPosition), terminalHomingRange, LoftAngle, loftSin, kappaTermSin, LoftRangeOverride, LoftMaxAltitude, gLimit > 0, out timeToImpact, out currgLimit, out currAoALimit, ref loftState);
+                            // gCommand mode can get kinda touchy during the cruise phase of the loft
+                            gCommand = loftState > LoftStates.Boost;
                             TimeToImpact = timeToImpact;
                             break;
                         }
 
                     case GuidanceModes.Weave:
                         {
-                            aamTarget = MissileGuidance.GetWeaveTarget(TargetPosition, TargetVelocity, vessel, ref WeaveVerticalG, ref WeaveHorizontalG, WeaveRandomRange, ref WeaveFrequency, WeaveTerminalAngle, WeaveFactor, WeaveUseAGMDescentRatio, agmDescentRatio, maneuvergLimit, ref WeaveOffset, ref WeaveStart, ref WeaveAlt, out timeToImpact, out currgLimit);
+                            aamTarget = MissileGuidance.GetWeaveTarget(TargetPosition, TargetVelocity, vessel, ref WeaveVerticalG, ref WeaveHorizontalG, WeaveRandomRange, ref WeaveFrequency, WeaveTerminalAngle, WeaveFactor, WeaveUseAGMDescentRatio, agmDescentRatio, GetManeuvergLimit(0), ref WeaveOffset, ref WeaveStart, ref WeaveAlt, out timeToImpact, out currgLimit);
+                            gCommand = true;
                             TimeToImpact = timeToImpact;
                             break;
                         }
                 }
 
-                if (VectorUtils.Angle(aamTarget - vessel.CoM, transform.forward) > maxOffBoresight * 0.75f)
+                /*Vector3 forward = GetForwardTransform();
+                if (VectorUtils.Angle(aamTarget - vessel.CoM, forward) > maxOffBoresight)
                 {
-                    aamTarget = TargetPosition;
-                }
+                    //aamTarget = Vector3.RotateTowards(TargetPosition - vessel.CoM, aamTarget - vessel.CoM, maxOffBoresight * Mathf.Deg2Rad, 99999f) + vessel.CoM;
+                    Vector3 relativeVec = aamTarget - vessel.CoM;
+                    Vector3 maneuverPlaneNormal = (Vector3.Cross(vessel.Velocity(), relativeVec)).normalized;
+                    aamTarget = VectorUtils.ConePlaneIntercept(relativeVec, maneuverPlaneNormal, forward, maxOffBoresight * Mathf.Deg2Rad, false);
+                }*/
 
                 /*//proxy detonation
                 var distThreshold = 0.5f * GetBlastRadius();
@@ -3733,7 +4075,7 @@ namespace BDArmory.Weapons.Missiles
 
             if (TimeIndex > dropTime + 0.25f)
             {
-                DoAero(aamTarget, currgLimit, currAoALimit);
+                DoAero(aamTarget, currgLimit, currAoALimit, gCommand);
                 CheckMiss();
             }
 
@@ -3745,14 +4087,14 @@ namespace BDArmory.Weapons.Missiles
             {
                 if (TargetAcquired)
                 {
-                    //lose lock if seeker reaches gimbal limit
+                    /*//lose lock if seeker reaches gimbal limit
                     float targetViewAngle = VectorUtils.Angle(transform.forward, TargetPosition - vessel.CoM);
 
                     if (targetViewAngle > maxOffBoresight)
                     {
                         if (BDArmorySettings.DEBUG_MISSILES) Debug.Log("[BDArmory.MissileLauncher]: AGM Missile guidance failed - target out of view");
                         guidanceActive = false;
-                    }
+                    }*/
                     CheckMiss();
                 }
                 else
@@ -3776,25 +4118,27 @@ namespace BDArmory.Weapons.Missiles
             Vector3 agmTarget = MissileGuidance.GetAirToGroundTarget(targetPosTemp, TargetVelocity, vessel, agmDescentRatio);
             DoAero(agmTarget);
         }
-
+        float longitudinalOffset = 0;
         void SLWGuidance()
         {
             Vector3 SLWTarget;
-            float runningDepth = torpedo ? Mathf.Min(-3, (float)FlightGlobals.getAltitudeAtPos(TargetPosition)) : (float)vessel.radarAltitude;
+            float runningDepth = Mathf.Min(-3, targetVessel ? (float)FlightGlobals.getAltitudeAtPos(targetVessel.Vessel.CoM) : 0);
+            if (DetonationDistance != 0) //Using this as a stand-in for under-keel magnetic detonation torpedoes
+            {
+                // If target is above, the we offset below, if target is below, we offset above
+                runningDepth -= (blastRadius > 0f ? Mathf.Min(blastRadius / 3f, DetonationDistance) : 5f);
+            }
             Vector3 upDir = (vessel.transform.position - vessel.mainBody.transform.position).normalized;
             if (TargetAcquired)
             {
                 //DrawDebugLine(transform.position + (part.rb.velocity * Time.fixedDeltaTime), TargetPosition);
                 float timeToImpact;
                 SLWTarget = MissileGuidance.GetAirToAirTarget(TargetPosition, TargetVelocity, TargetAcceleration, vessel, out timeToImpact, optimumAirspeed);
-                if (!torpedo) runningDepth = Mathf.Max(timeToImpact / 5, 0.1f) * 10;
-                if (VectorUtils.Angle(SLWTarget - vessel.CoM, transform.forward) > maxOffBoresight * 0.75f)
-                {
-                    SLWTarget = TargetPosition;
-                }
-                if (!torpedo) SLWTarget = SLWTarget - targetVessel.Vessel.up * targetVessel.Vessel.radarAltitude;
-                float longitudinalOffset = 0;
-                if (longitudinalOffset == 0) longitudinalOffset = targetVessel.Vessel.GetRadius() * 0.75f * UnityEngine.Random.Range(-1, 1);
+                //if (VectorUtils.Angle(SLWTarget - vessel.CoM, transform.forward) > maxOffBoresight * 0.75f)
+                //{
+                //    SLWTarget = TargetPosition;
+                //}                
+                if (longitudinalOffset == 0) longitudinalOffset = targetVessel.Vessel.GetRadius() * 0.75f * UnityEngine.Random.Range(-1, 1); //crude abstraction to prevent torps from all hitting CoM
                 SLWTarget += targetVessel.Vessel.vesselTransform.up * longitudinalOffset;
                 SLWTarget = vessel.CoM + (SLWTarget - vessel.CoM).normalized * 100;
                 SLWTarget = SLWTarget - ((float)FlightGlobals.getAltitudeAtPos(SLWTarget) * upDir) + upDir * runningDepth;
@@ -3814,7 +4158,6 @@ namespace BDArmory.Weapons.Missiles
                 SLWTarget = (SLWTarget - ((float)FlightGlobals.getAltitudeAtPos(SLWTarget) * upDir)) + upDir * runningDepth;
             }
             DrawDebugLine(vessel.CoM, SLWTarget, Color.blue);
-            //allow inverse contRod-style target offset for srf targets for 'under-the-keel' proximity detonation? or at least not having the torps have a target alt of 0 (and thus be vulnerable to surface PD?)
             if (TimeIndex > dropTime + 0.25f)
             {
                 DoAero(SLWTarget);
@@ -3823,12 +4166,15 @@ namespace BDArmory.Weapons.Missiles
             CheckMiss();
         }
 
-        void DoAero(Vector3 targetPosition, float currgLimit = -1f, float currAoALimit = -1f)
+        void DoAero(Vector3 targetPosition, float currgLimit = -1f, float currAoALimit = -1f, bool gCommand = false)
         {
             if (gLimit > 0f)
             {
                 if (currgLimit < 0f)
+                {
+                    gCommand = false;
                     currgLimit = gLimit;
+                }
                 else
                 {
                     currgLimit = Mathf.Min(currgLimit, gLimit);
@@ -3836,7 +4182,10 @@ namespace BDArmory.Weapons.Missiles
                 }
             }
             else
+            {
+                gCommand = false;
                 currgLimit = -1f;
+            }
 
             if (currAoALimit < 0f)
                 currAoALimit = maxAoA;
@@ -3845,12 +4194,12 @@ namespace BDArmory.Weapons.Missiles
 
             if (currgLimit > 0f)
             {
-                if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_MISSILES) debugString.AppendLine($"commanded g: {currgLimit:F5}");
+                if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_MISSILES) debugString.AppendLine($"commanded g: {currgLimit:F2}, commanded AoALim: {currAoALimit:F2}, gCommand: {gCommand}");
                 currAoALimit = MissileGuidance.getGLimit(this, MissileState == MissileStates.PostThrust ? 0f : currentThrust * Throttle, currgLimit, gMargin, currAoALimit);
                 //if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher]: maxAoA: {maxAoA}, currAoALimit: {currAoALimit}, currgLimit: {currgLimit}");
             }
 
-            aeroTorque = MissileGuidance.DoAeroForces(this, targetPosition, currLiftArea, currDragArea, controlAuthority * currSteerMult, aeroTorque, finalMaxTorque, currMaxTorqueAero, currAoALimit, MissileGuidance.DefaultLiftCurve, MissileGuidance.DefaultDragCurve, torqueLimiter, torqueMargin);
+            aeroTorque = MissileGuidance.DoAeroForces(this, targetPosition, currLiftArea, currDragArea, controlAuthority * currSteerMult, aeroTorque, finalMaxTorque, currMaxTorqueAero, currAoALimit, MissileGuidance.DefaultLiftCurve, MissileGuidance.DefaultDragCurve, torqueLimiter, torqueMargin, _gCommand: gCommand);
         }
 
         void AGMBallisticGuidance()
@@ -3930,7 +4279,11 @@ namespace BDArmory.Weapons.Missiles
         {
             if (HasExploded || FuseFailed || !HasFired) return;
 
-            if (BDArmorySettings.DEBUG_MISSILES) Debug.Log("[BDArmory.MissileLauncher]: Detonate Triggered");
+            if (BDArmorySettings.DEBUG_MISSILES)
+            {
+                Debug.Log("[BDArmory.MissileLauncher]: Detonate Triggered");
+                if (!HasMissed) SummarizeEngagement();
+            }
 
             BDArmorySetup.numberOfParticleEmitters--;
             HasExploded = true;
@@ -4123,8 +4476,8 @@ namespace BDArmory.Weapons.Missiles
             float cruiseAccel = cruiseThrust / part.mass;
 
             float clampSpeed = Mathf.Clamp(optimumAirspeed, currentSpeed, 2f * currentSpeed); // Don't let the below speeds get out of control, leads to unrealistically high drag estimates
-            float boostDragSpeed = Mathf.Min((boostAccel * boostTimeLeft + 2f * currentSpeed)/2f, clampSpeed); // Average of speed after boost and currentSpeed
-            float cruiseDragSpeed = Mathf.Min((cruiseAccel * cruiseTimeLeft + boostAccel * boostTimeLeft + 2f * currentSpeed)/2f, clampSpeed); // Average of speed after boost+cruise and currentSpeed
+            float boostDragSpeed = Mathf.Min((boostAccel * boostTimeLeft + 2f * currentSpeed) / 2f, clampSpeed); // Average of speed after boost and currentSpeed
+            float cruiseDragSpeed = Mathf.Min((cruiseAccel * cruiseTimeLeft + boostAccel * boostTimeLeft + 2f * currentSpeed) / 2f, clampSpeed); // Average of speed after boost+cruise and currentSpeed
             
             float airDensity = (float)vessel.atmDensity;
             float boostDragAccel;
@@ -4240,7 +4593,7 @@ namespace BDArmory.Weapons.Missiles
                 if (rcsTransforms != null)
                 {
                     for (int i = 0; i < 4; ++i)
-                        try { Debug.LogWarning("[BDArmory.MissileLauncher]: DEBUG null rcsTransforms[" + i + "]?: " + (rcsTransforms[i] == null)); } catch (Exception e2) { Debug.LogWarning("[BDArmory.MissileLauncher]: DEBUG rcsTransforms[" + i + "]: " + e2.Message); }
+                        try { Debug.LogWarning($"[BDArmory.MissileLauncher]: DEBUG null rcsTransforms[{i}]?: " + (rcsTransforms[i] == null)); } catch (Exception e2) { Debug.LogWarning($"[BDArmory.MissileLauncher]: DEBUG rcsTransforms[{i}]: {e2.Message}"); }
                 }
                 try { Debug.LogWarning("[BDArmory.MissileLauncher]: DEBUG null rcsFiredTimes?: " + (rcsFiredTimes == null)); } catch (Exception e2) { Debug.LogWarning("[BDArmory.MissileLauncher]: DEBUG rcsFiredTimes: " + e2.Message); }
                 throw; // Re-throw the exception so behaviour is unchanged so we see it.
@@ -4327,6 +4680,7 @@ namespace BDArmory.Weapons.Missiles
             float AoA = VectorUtils.Angle(part.transform.forward, vessel.Velocity());
             AoA /= 20;
             part.rb.AddTorque(AoA * simpleStableTorque * dragMagnitude * torqueAxis);
+            debugString.AppendLine($"Missile drag= {dragForce:F3} kN");
         }
 
         void ParseAntiRadTargetTypes()
@@ -4376,6 +4730,7 @@ namespace BDArmory.Weapons.Missiles
                 "gps" => TargetingModes.Gps,
                 "antirad" => TargetingModes.AntiRad,
                 "inertial" => TargetingModes.Inertial,
+                "sonar" => TargetingModes.Radar,
                 _ => TargetingModes.None
             };
         }
@@ -4395,7 +4750,13 @@ namespace BDArmory.Weapons.Missiles
             homingModeTerminal = ParseHomingType(terminalHomingType);
 
             if (TargetingMode == TargetingModes.Gps)
+            {
+                if (TargetingModeTerminal != TargetingModes.None && terminalMaxOffBoresight < 0f)
+                {
+                    terminalMaxOffBoresight = maxOffBoresight;
+                }
                 maxOffBoresight = 180;
+            }
 
             if (!terminalHoming && GuidanceMode == GuidanceModes.AAMLoft)
             {
@@ -4413,7 +4774,7 @@ namespace BDArmory.Weapons.Missiles
 
             if (terminalGuidanceShouldActivate)
             {
-                if (TargetingMode == TargetingModeTerminal)
+                if (TargetingMode == TargetingModeTerminal && _missileType != MissileType.ASWMissile) //for ASWMissile air radar to water sonar, both use terminalGuidanceType = radar
                 {
                     terminalGuidanceShouldActivate = false;
                     TargetingModeTerminal = TargetingModes.None;
@@ -4426,6 +4787,33 @@ namespace BDArmory.Weapons.Missiles
                 Debug.LogWarning($"[BDArmory.MissileLauncher] Unknown altitudeFuzeMode: {altitudeFuzeMode}! Defaulted to none.");
 
             if (BDArmorySettings.DEBUG_MISSILES) Debug.Log($"[BDArmory.MissileLauncher]: parsing guidance and homing complete on {part.name}");
+        }
+
+        public void ParseManeuvergLim()
+        {
+            maneuvergLimParsed = OtherUtils.ParseToFloatArray(maneuvergLimit);
+            invManeuvergLimit = new float[maneuvergLimParsed.Length];
+            for (int i = 0; i < maneuvergLimParsed.Length; i++)
+            {
+                float temp = maneuvergLimParsed[i];
+                if (temp < 0)
+                {
+                    if (i == 0)
+                    {
+                        maneuvergLimParsed[0] = 20f;
+                        invManeuvergLimit[0] = 0.05f;
+                    }
+                    else
+                    {
+                        maneuvergLimParsed[i] = maneuvergLimParsed[0];
+                        invManeuvergLimit[i] = invManeuvergLimit[0];
+                    }
+                }
+                else
+                {
+                    invManeuvergLimit[i] = 1f / temp;
+                }
+            }
         }
 
         public void ParseLiftDragSteerTorque()
@@ -4646,27 +5034,34 @@ namespace BDArmory.Weapons.Missiles
             {
                 if (activeRadarRange > 0)
                 {
-                    output.AppendLine($"Active Radar Range: {activeRadarRange} m");
+                    if (weaponClass == WeaponClasses.Missile) output.AppendLine($"Active Radar Range: {activeRadarRange} m");
+                    if (weaponClass == WeaponClasses.SLW) output.AppendLine($"Active Sonar Range: {activeRadarRange} m");
                     if (activeRadarLockTrackCurve.maxTime > 0)
                         output.AppendLine($"- Lock/Track: {activeRadarLockTrackCurve.Evaluate(activeRadarLockTrackCurve.maxTime)} m^2 @ {activeRadarLockTrackCurve.maxTime} km");
                     else
                         output.AppendLine($"- Lock/Track: {RadarUtils.MISSILE_DEFAULT_LOCKABLE_RCS} m^2 @ {activeRadarRange / 1000} km");
                     output.AppendLine($"- LOAL: {radarLOAL}");
-                    if (radarLOAL) output.AppendLine($"  - Max Radar Search Time: {tempSeekerTimeout} s");
+                    if (radarLOAL) output.AppendLine($"  - Max Search Time: {tempSeekerTimeout} s");
                 }
                 output.AppendLine($"Max Off Boresight: {maxOffBoresight}");
                 output.AppendLine($"Locked FOV: {lockedSensorFOV}");
-                output.AppendLine($"Chaff Sensitivity: {chaffEffectivity}");
+                if (weaponClass == WeaponClasses.Missile) output.AppendLine($"Chaff Sensitivity: {chaffEffectivity}");
+                if (weaponClass == WeaponClasses.SLW) output.AppendLine($"Bubble Sensitivity: {chaffEffectivity}");
             }
 
             if (TargetingMode == TargetingModes.Heat)
             {
-                output.AppendLine($"Uncaged Lock: {uncagedLock}");
-                output.AppendLine($"Min Heat threshold: {heatThreshold}");
+                if (activeRadarRange >= 0)
+                {
+                    output.AppendLine($"Uncaged Lock: {uncagedLock}");
+                    output.AppendLine($"Min Heat threshold: {heatThreshold}");
+                }
+                else output.AppendLine($"Min Acoustic threshold: {heatThreshold}");
                 output.AppendLine($"Max Off Boresight: {maxOffBoresight}");
                 output.AppendLine($"Locked FOV: {lockedSensorFOV}");
-                output.AppendLine($"Flare Sensitivity: {flareEffectivity}");
-                output.AppendLine($"Seeker Search Time: {tempSeekerTimeout} s");
+                if (activeRadarRange >= 0) output.AppendLine($"Flare Sensitivity: {flareEffectivity}");
+                else output.AppendLine($"Decoy Sensitivity: {flareEffectivity}");
+                output.AppendLine($"Seeker Search Time: {tempSeekerTimeout} s");           
             }
 
             if (TargetingMode == TargetingModes.Inertial)
@@ -4680,30 +5075,39 @@ namespace BDArmory.Weapons.Missiles
 
             if (TargetingMode == TargetingModes.Gps || TargetingMode == TargetingModes.None || TargetingMode == TargetingModes.Inertial)
             {
-                output.AppendLine($"Terminal Maneuvering: {terminalGuidanceShouldActivate}");
+                //output.AppendLine($"Terminal Maneuvering: {terminalGuidanceShouldActivate}");
                 if (terminalGuidanceType != "")
                 {
-                    output.AppendLine($"Terminal Targeting: {terminalGuidanceType} @ distance: {terminalGuidanceDistance} m");
+                    output.AppendLine($"Terminal Targeting: {terminalGuidanceType} @ distance: {terminalGuidanceDistance} m, Default On: {terminalGuidanceShouldActivate}");
 
-                    if (TargetingModeTerminal == TargetingModes.Radar)
+                    if (TargetingModeTerminal == TargetingModes.Radar) //add targetingModes.Sonar?
                     {
-                        output.AppendLine($"Active Radar Range: {activeRadarRange} m");
+                        if (weaponClass == WeaponClasses.Missile) output.AppendLine($"Active Radar Range: {activeRadarRange} m");
+                        if (weaponClass == WeaponClasses.SLW) output.AppendLine($"Active Sonar Range: {activeRadarRange} m");
                         if (activeRadarLockTrackCurve.maxTime > 0)
                             output.AppendLine($"- Lock/Track: {activeRadarLockTrackCurve.Evaluate(activeRadarLockTrackCurve.maxTime)} m^2 @ {activeRadarLockTrackCurve.maxTime} km");
                         else
                             output.AppendLine($"- Lock/Track: {RadarUtils.MISSILE_DEFAULT_LOCKABLE_RCS} m^2 @ {activeRadarRange / 1000} km");
                         output.AppendLine($"- LOAL: {radarLOAL}");
-                        if (radarLOAL) output.AppendLine($"  - Radar Search Time: {tempTerminalSeekerTimeout} s");
-                        output.AppendLine($"Max Offboresight: {maxOffBoresight}");
+                        if (radarLOAL) output.AppendLine($"  - Search Time: {tempTerminalSeekerTimeout} s");
+                        output.AppendLine($"Max Off Boresight: {(terminalMaxOffBoresight > 0 ? terminalMaxOffBoresight : maxOffBoresight)}");
                         output.AppendLine($"Locked FOV: {lockedSensorFOV}");
+                        output.AppendLine($"CM Sensitivity: {chaffEffectivity}");
                     }
 
                     if (TargetingModeTerminal == TargetingModes.Heat)
                     {
-                        output.AppendLine($"Uncaged Lock: {uncagedLock}");
-                        output.AppendLine($"Min Heat threshold: {heatThreshold}");
-                        output.AppendLine($"Max Offboresight: {maxOffBoresight}");
+                        if (activeRadarRange >= 0)
+                        {
+                            output.AppendLine($"Uncaged Lock: {uncagedLock}");
+                            output.AppendLine($"Min Heat threshold: {heatThreshold}");
+                        }
+                        else
+                            output.AppendLine($"Min Acoustic threshold: {heatThreshold}");
+                        output.AppendLine($"Max Off Boresight: {(terminalMaxOffBoresight > 0 ? terminalMaxOffBoresight : maxOffBoresight)}");
                         output.AppendLine($"Locked FOV: {lockedSensorFOV}");
+                        if (activeRadarRange >= 0) output.AppendLine($"Flare Sensitivity: {flareEffectivity}");
+                        else output.AppendLine($"Decoy Sensitivity: {flareEffectivity}");
                         output.AppendLine($"Seeker Search Time: {tempTerminalSeekerTimeout} s");
                     }
 
@@ -4890,15 +5294,7 @@ namespace BDArmory.Weapons.Missiles
                     float tempDetDist = DetonationDistance;
                     if (tempDetDist == -1)
                     {
-                        if (GuidanceMode == GuidanceModes.AAMLead || GuidanceMode == GuidanceModes.AAMPure || GuidanceMode == GuidanceModes.PN || GuidanceMode == GuidanceModes.APN || GuidanceMode == GuidanceModes.AAMLoft || GuidanceMode == GuidanceModes.Kappa || GuidanceMode == GuidanceModes.CLOSThreePoint || GuidanceMode == GuidanceModes.CLOSLead) //|| GuidanceMode == GuidanceModes.AAMHybrid)
-                        {
-                            tempDetDist = GetBlastRadius() * 0.25f;
-                        }
-                        else
-                        {
-                            //DetonationDistance = GetBlastRadius() * 0.05f;
-                            tempDetDist = 0f;
-                        }
+                        tempDetDist = GetInitialDetonationDistance(GetBlastRadius());
                     }
                     output.AppendLine($"- Def. Proxy Range: {tempDetDist} m");
                     output.AppendLine($"- Adjustable Fuze: {adjustableProxyFuze}");

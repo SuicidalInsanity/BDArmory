@@ -1,6 +1,6 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
-using UniLinq;
+using System.Linq;
 using UnityEngine;
 
 using BDArmory.Control;
@@ -10,7 +10,7 @@ using BDArmory.Extensions;
 
 namespace BDArmory.WeaponMounts
 {
-    public class BDDeployableRail : PartModule
+    public class BDDeployableRail : BDAPartModule
     {
         [KSPField]
         public string deployAnimName = "deployAnim";

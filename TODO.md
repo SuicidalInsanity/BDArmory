@@ -5,26 +5,24 @@
 - Taking off with the global 'P' button for two VTOL craft on the runway disables their engines!
 - WM without AI or with stationary ground AI sometimes just sits there without attacking valid targets.
 - Check whether `base.OnStart(state);` in `MissileLauncher.OnStart` can be re-enabled and some common stuff be moved to MissileBase.cs.
-- Improve custom turret aiming.
-- Rewrite the waypoints mode competition/tournament code to get rid of the remote orchestration (TournamentCoordinator) stuff.
-	- Add a racing grid spawn layout MxN facing the first waypoint and get custom spawn templates working with waypoints.
-
+- Sometimes `((UI_ControlXXX)Fields[nameof(xxx)]).uiControlFlight` gives an invalid cast exception. This seems to occur randomly, but could be related to load order perhaps?
 - Clean up invalid UTF-8 chars by searching for `[^\x00-\x7f±°ñ—α→θψφρqω₀π²·δ↔∫•∈"γgμν‽Δ↕]` (add more to exclude as necessary). Ignore localisation files.
 
 ### TODO (smaller items and specific requests / higher priority)
 - Fix bugs
-	- Sometimes the field toggles in ModuleWeapon (and elsewhere) throw InvalidCast exceptions on startup. Suspect a race condition.
 - Finish Gauntlet tournament heats if only opponent craft are left as only relative ranking of variants is relevant.
 - Resource stealing of integer amounts should consider integer amounts per container, not overall.
 - Cts spawn with NPCs
+- Better heuristic to avoid dropping bombs when way off target.
+- Rewrite the waypoints mode competition/tournament code to get rid of the remote orchestration (TournamentCoordinator) stuff.
+	- Add a racing grid spawn layout MxN facing the first waypoint and get custom spawn templates working with waypoints.
+- Add an option for spawning craft at their default altitude.
 
 - Wiki entries
 	- Auto-Tuning
 
 - Requests from discord:
-	- Formation Flying https://discord.com/channels/720416076571082863/720423078533791854/1260742190418624633
-		- More options for formations
-		- Altitude stagger
+
 	- ? Add an action group trigger to the WM based on the current target being an enemy vessel within a custom distance. - Make it a collapsable section of custom triggers to include other conditions later.
 	- Artillery aiming support
 	- Lift stacking improvements with logical wing segments

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Collections.Generic;
 using UnityEngine;
@@ -76,7 +76,7 @@ namespace BDArmory.Extensions
         /// </summary>
         /// <param name="v"></param>
         /// <param name="velocity"></param>
-        public static void SetVelocity(this Vessel v, Vector3 velocity)
+        public static void SetVelocity(this Vessel v, in Vector3 velocity)
         {
             v.SetWorldVelocity(BDKrakensbane.IsActive ? velocity - BDKrakensbane.FrameVelocityV3f : velocity);
         }
@@ -85,7 +85,7 @@ namespace BDArmory.Extensions
 
         public static Vector3 GetFuturePosition(this Vessel vessel, float predictionTime = 10) => AIUtils.PredictPosition(vessel, predictionTime);
 
-        public static float GetRadarAltitudeAtPos(Vector3 position)
+        public static float GetRadarAltitudeAtPos(in Vector3 position)
         {
             double latitudeAtPos = FlightGlobals.currentMainBody.GetLatitude(position);
             double longitudeAtPos = FlightGlobals.currentMainBody.GetLongitude(position);
@@ -109,7 +109,7 @@ namespace BDArmory.Extensions
         /// <param name="bounds"></param>
         /// <param name="average">If not using bounds, return the average of the dimensions instead of the max.</param>
         /// <returns></returns>
-        public static float GetRadius(this Vessel vessel, Vector3 fireTransform = default, Vector3 bounds = default, bool average = false)
+        public static float GetRadius(this Vessel vessel, in Vector3 fireTransform = default, in Vector3 bounds = default, bool average = false)
         {
             if (fireTransform == Vector3.zero || bounds == Vector3.zero)
             {
@@ -262,7 +262,7 @@ namespace BDArmory.Extensions
                     }
                 }
             }
-            result.center = vessel.ReferenceTransform.InverseTransformPoint(result.center);
+            result.center -= vessel.ReferenceTransform.position;
             vessel.SetRotation(vesselRot);
             return result;
         }
@@ -271,7 +271,7 @@ namespace BDArmory.Extensions
         {
             Bounds result = default;
             bool flag = false;
-            var vesselRot = vessel.transform.rotation;
+            Quaternion vesselRot = vessel.transform.rotation;
             Quaternion vesselRefRot = vessel.ReferenceTransform.rotation;
             if (vesselRot == vesselRefRot)
             {
@@ -297,7 +297,7 @@ namespace BDArmory.Extensions
                     }
                 }
             }
-            result.center = vessel.ReferenceTransform.InverseTransformPoint(result.center);
+            result.center -= vessel.ReferenceTransform.position;
             vessel.SetRotation(vesselRot);
             return result;
         }
@@ -325,7 +325,7 @@ namespace BDArmory.Extensions
                 r * new Vector3(-bounds.extents.x, bounds.extents.y, bounds.extents.z),
             ];
             return new Bounds(
-                viewer.InverseTransformPoint(t.TransformPoint(bounds.center)),
+                viewer.InverseTransformDirection(t.TransformDirection(bounds.center) + t.position - viewer.position),
                 new Vector3(
                     2f * corners.Max(c => Mathf.Abs(c.x)),
                     2f * corners.Max(c => Mathf.Abs(c.y)),

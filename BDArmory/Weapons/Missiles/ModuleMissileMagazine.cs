@@ -7,7 +7,7 @@ using BDArmory.Utils;
 
 namespace BDArmory.Weapons.Missiles
 {
-    public class ModuleMissileMagazine : PartModule, IPartMassModifier, IPartCostModifier
+    public class ModuleMissileMagazine : BDAPartModule, IPartMassModifier, IPartCostModifier
     {
         public float GetModuleMass(float baseMass, ModifierStagingSituation situation) => Mathf.Max(ammoCount, 0) * missileMass;
 
@@ -17,6 +17,8 @@ namespace BDArmory.Weapons.Missiles
 
         private float missileMass = 0;
         private float missileCost = 0;
+
+        public float MissileMass => missileMass;
 
         [KSPField(isPersistant = true, guiActive = true, guiName = "#LOC_BDArmory_WeaponName", guiActiveEditor = false), UI_Label(affectSymCounterparts = UI_Scene.All, scene = UI_Scene.All)]//Weapon Name 
         public string loadedMissileName = "";
@@ -86,18 +88,17 @@ UI_FloatRange(minValue = 1f, maxValue = 4, stepIncrement = 1f, scene = UI_Scene.
                 GameEvents.onEditorShipModified.Add(ShipModified);
                 if (!isRectangularMagazine)
                 {
-                    Fields["rowCount"].guiActiveEditor = false;
+                    Fields[nameof(rowCount)].guiActiveEditor = false;
                 }
-                UI_FloatRange Ammo = (UI_FloatRange)Fields["ammoCount"].uiControlEditor;
+                UI_FloatRange Ammo = (UI_FloatRange)Fields[nameof(ammoCount)].uiControlEditor;
                 Ammo.maxValue = maxAmmo;
             }
             if (HighLogic.LoadedSceneIsFlight)
             {
-                UI_ProgressBar ordnance = (UI_ProgressBar)Fields["ammoRemaining"].uiControlFlight;
+                UI_ProgressBar ordnance = (UI_ProgressBar)Fields[nameof(ammoRemaining)].uiControlFlight;
                 ordnance.maxValue = ammoCount;
                 ammoRemaining = ammoCount;
             }
-            GUIUtils.RefreshAssociatedWindows(part);
             StartCoroutine(DelayedStart());
         }
 
@@ -175,6 +176,13 @@ UI_FloatRange(minValue = 1f, maxValue = 4, stepIncrement = 1f, scene = UI_Scene.
                 else
                     ScaleTransform.localScale = new Vector3(((scale.x + 0.05f) * Mathf.CeilToInt(ammoCount / 20)), scale.y * 1.5f * cylinderScale.Evaluate(ammoCount), scale.y * 1.5f * cylinderScale.Evaluate(ammoCount));
             }
+            DragCube DragCube = DragCubeSystem.Instance.RenderProceduralDragCube(part);
+            part.DragCubes.Procedural = true;
+            part.DragCubes.ClearCubes();
+            part.DragCubes.Cubes.Add(DragCube);
+            part.DragCubes.ResetCubeWeights();
+            part.DragCubes.ForceUpdate(true, true, false);
+            part.DragCubes.SetDragWeights();
         }
         private void OnDestroy()
         {
@@ -214,10 +222,9 @@ UI_FloatRange(minValue = 1f, maxValue = 4, stepIncrement = 1f, scene = UI_Scene.
                                     //Debug.Log($"[MissileMagazine] Missile bounds are {missile.collider.bounds.size.x.ToString("0.00")}, {missile.collider.bounds.size.y.ToString("0.00")}, {missile.collider.bounds.size.z.ToString("0.00")}");
                                     //this will grab missile body dia/length, something something folding fins. But given BDA missiles are IRL scale instead of ~0.7 kerbalscale, including fins would make the mags *really* large
                                     MissileLauncher MLConfig = missile.FindModuleImplementing<MissileLauncher>();
-                                    Fields["loadedMissileName"].guiActive = true;
-                                    Fields["loadedMissileName"].guiActiveEditor = true;
+                                    Fields[nameof(loadedMissileName)].guiActive = true;
+                                    Fields[nameof(loadedMissileName)].guiActiveEditor = true;
                                     loadedMissileName = MLConfig.GetShortName();
-                                    GUIUtils.RefreshAssociatedWindows(part);
                                     missileMass = AccountForAmmo ? missile.partInfo.partPrefab.mass : 0;
                                     missileCost = AccountForAmmo ? missile.partInfo.cost : 0;
                                     EditorLogic.DeletePart(missile);

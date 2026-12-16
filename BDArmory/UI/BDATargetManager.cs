@@ -26,6 +26,7 @@ namespace BDArmory.UI
         private static Dictionary<BDTeam, List<TargetInfo>> TargetDatabase;
         private static Dictionary<BDTeam, List<GPSTargetInfo>> GPSTargets;
         public static List<ModuleTargetingCamera> ActiveLasers;
+        private static Dictionary<BDTeam, Dictionary<ModuleExternalSensor, ExternalSensorGroup>> ActiveExternalSensors;
         public static List<IBDWeapon> FiredMissiles;
         public static List<PooledBullet> FiredBullets;
         public static List<PooledRocket> FiredRockets;
@@ -67,6 +68,8 @@ namespace BDArmory.UI
 
             GPSTargets = new Dictionary<BDTeam, List<GPSTargetInfo>>();
 
+            CleanExternalSensorList();
+
             GameEvents.onVesselLoaded.Remove(AddVessel);
             GameEvents.onVesselGoOnRails.Remove(RemoveVessel);
             GameEvents.onVesselGoOffRails.Remove(AddVessel);
@@ -88,7 +91,7 @@ namespace BDArmory.UI
 
             //Laser points
             ActiveLasers = new List<ModuleTargetingCamera>();
-
+            ActiveExternalSensors = new Dictionary<BDTeam, Dictionary<ModuleExternalSensor, ExternalSensorGroup>>();
             FiredMissiles = new List<IBDWeapon>();
             FiredBullets = new List<PooledBullet>();
             FiredRockets = new List<PooledRocket>();
@@ -139,6 +142,18 @@ namespace BDArmory.UI
             LoadedVessels.RemoveAll(ves => ves.loaded == false);
         }
 
+        void CleanExternalSensorList()
+        {
+            foreach (Dictionary<ModuleExternalSensor, ExternalSensorGroup> database in ActiveExternalSensors.Values)
+            {
+                foreach (ExternalSensorGroup group in database.Values)
+                {
+
+                    group.externalSensors.RemoveAll(sensor => sensor == null);
+                }
+            }
+        }
+
         void Update()
         {
             if (!FlightGlobals.ready) return;
@@ -168,6 +183,145 @@ namespace BDArmory.UI
             {
                 ActiveLasers.Add(cam);
             }
+        }
+
+        struct ExternalSensorGroup
+        {
+            public List<ModuleExternalSensor> externalSensors;
+            public List<VesselRadarData> connectedVessels;
+
+            public ExternalSensorGroup(List<ModuleExternalSensor> _externalSensors, List<VesselRadarData> _connectedVessels)
+            {
+                externalSensors = _externalSensors;
+                connectedVessels = _connectedVessels;
+            }
+
+            public ExternalSensorGroup()
+            {
+                externalSensors = new List<ModuleExternalSensor>();
+                connectedVessels = new List<VesselRadarData>();
+            }
+        }
+
+        public static void LinkExternalSensorGroup(VesselRadarData vrd, ModuleExternalSensor baseModule)
+        {
+            if (vrd == null || baseModule == null) return;
+            BDTeam team = vrd.weaponManager.Team;
+            if (team == null) return;
+            ExternalSensorGroup sensorGroup = BDATargetManager.GetExternalSensorGroup(team, baseModule);
+            List<VesselRadarData> connectedVesselList = sensorGroup.connectedVessels;
+            if (!connectedVesselList.Contains(vrd))
+            {
+                // If not yet connected, we add the vessel to the list
+                connectedVesselList.Add(vrd);
+                // And then ensure the link arrays are properly sized...
+                List<ModuleExternalSensor> sensorList = sensorGroup.externalSensors;
+                for (int i = 0; i < sensorList.Count; i++)
+                {
+                    sensorList[i].CheckLinkArraySize();
+                }
+            }
+        }
+
+        public static void UnlinkExternalSensorGroup(VesselRadarData vrd, ModuleExternalSensor baseModule)
+        {
+            if (vrd == null || baseModule == null) return;
+            BDTeam team = vrd.weaponManager.Team;
+            if (team == null) return;
+            ExternalSensorGroup sensorGroup = BDATargetManager.GetExternalSensorGroup(team, baseModule);
+            List<VesselRadarData> connectedVesselList = sensorGroup.connectedVessels;
+            if (connectedVesselList.Contains(vrd))
+            {
+                // If not yet connected, we add the vessel to the list
+                connectedVesselList.Remove(vrd);
+                MissileFire wpmr = vrd.weaponManager;
+                // And then ensure the link arrays are properly sized...
+                List<ModuleExternalSensor> sensorList = sensorGroup.externalSensors;
+                for (int i = 0; i < sensorList.Count; i++)
+                {
+                    if (sensorList[i].WeaponManager == wpmr)
+                    {
+                        sensorList[i].GetWPMR();
+                    }
+                }
+            }
+        }
+
+        public static List<VesselRadarData> RegisterExternalSensor(ModuleExternalSensor sensor)
+        {
+            BDTeam sensorTeam = sensor.Team; 
+            if (sensorTeam == null) return null;
+            // Get the sensor group
+            ExternalSensorGroup sensorGroup = BDATargetManager.GetExternalSensorGroup(sensorTeam, sensor);
+            List<ModuleExternalSensor> sensorList = sensorGroup.externalSensors;
+
+            if (!sensorList.Contains(sensor))
+            {
+                sensorList.Add(sensor);
+            }
+            // We then return the connectedVessels list
+            return sensorGroup.connectedVessels;
+        }
+
+        public static void RemoveExternalSensor(ModuleExternalSensor sensor)
+        {
+            BDTeam sensorTeam = sensor.Team;
+            if (sensorTeam == null) return;
+            List<ModuleExternalSensor> sensorList = BDATargetManager.GetExternalSensorList(sensorTeam, sensor.BaseModule);
+            sensorList.Remove(sensor);
+        }
+
+        public static List<ModuleExternalSensor> GetExternalSensorTypes(BDTeam team)
+        {
+            if (!ActiveExternalSensors.TryGetValue(team, out Dictionary<ModuleExternalSensor, ExternalSensorGroup> database))
+            {
+                database = new Dictionary<ModuleExternalSensor, ExternalSensorGroup>();
+                ActiveExternalSensors.Add(team, database);
+            }
+            return database.Keys.ToList();
+        }
+
+        static ExternalSensorGroup GetExternalSensorGroup(BDTeam team, ModuleExternalSensor baseModule)
+        {
+            if (ActiveExternalSensors.TryGetValue(team, out Dictionary<ModuleExternalSensor, ExternalSensorGroup> database))
+            {
+                if (database.TryGetValue(baseModule, out ExternalSensorGroup sensorGroup))
+                {
+                    return sensorGroup;
+                }
+                // If no list, proceed to list creation...
+            }
+            else
+            {
+                // If no database, then we create one first...
+                database = new Dictionary<ModuleExternalSensor, ExternalSensorGroup>();
+                ActiveExternalSensors.Add(team, database);
+            }
+            ExternalSensorGroup newGroup = new ExternalSensorGroup();
+            database.Add(baseModule, newGroup);
+            return newGroup;
+        }
+
+        public static List<ModuleExternalSensor> GetExternalSensorList(BDTeam team, ModuleExternalSensor baseModule)
+        {
+            if (ActiveExternalSensors.TryGetValue(team, out Dictionary<ModuleExternalSensor, ExternalSensorGroup> database))
+            {
+                if (database.TryGetValue(baseModule, out ExternalSensorGroup sensorGroup))
+                {
+                    return sensorGroup.externalSensors;
+                }
+                // If no list, proceed to list creation...
+            }
+            else
+            {
+                // If no database, then we create one first...
+                database = new Dictionary<ModuleExternalSensor, ExternalSensorGroup>();
+                ActiveExternalSensors.Add(team, database);
+            }
+            ExternalSensorGroup newGroup = new ExternalSensorGroup();
+            List<ModuleExternalSensor> newList = newGroup.externalSensors;
+            database.Add(baseModule, newGroup);
+            return newList;
         }
 
         ///// <summary>
@@ -794,10 +948,10 @@ namespace BDArmory.UI
             {
                 noiseScore += jammer.jammerStrength / 2; //acoustic spam to overload sensor/obsfucate exact position, while effective against *Active* sonar, is going make you light up like a christmas tree on Passive soanr
             }
-            using (var sonar = VesselModuleRegistry.GetModules<ModuleRadar>(v).GetEnumerator())
+            using (var sonar = VesselModuleRegistry.GetModules<ModuleRadarSensorBase>(v).GetEnumerator())
                 while (sonar.MoveNext())
                 {
-                    if (sonar.Current == null || !sonar.Current.radarEnabled || sonar.Current.sonarMode != ModuleRadar.SonarModes.Active) continue;
+                    if (sonar.Current == null || !sonar.Current.sensorEnabled || sonar.Current.sonarMode != ModuleRadar.SonarModes.Active) continue;
                     float ping = sensorPosition != default(Vector3) ? Vector3.Distance(sonar.Current.transform.position, sensorPosition) / 1000 : 0;
                     if (ping < sonar.Current.radarMaxDistanceDetect * 2)
                     {
@@ -1269,6 +1423,7 @@ namespace BDArmory.UI
                         {
                             info.detected[reporter.Team] = true;
                         }
+                        if (reporter.TargetDetection.ContainsKey(v) && reporter.TargetDetection[v]) Debug.LogError($"DEBUG {info.name} detected at {Time.time} by {reporter.vessel.GetName()} on team {reporter.Team}");
                     }
                 }
                 else
@@ -1303,6 +1458,7 @@ namespace BDArmory.UI
                 {
                     info.detected[reporter.Team] = true; //target is under radar detection
                 }
+                if (reporter.TargetDetection.ContainsKey(v) && reporter.TargetDetection[v]) Debug.LogError($"DEBUG {info.name} detected at {Time.time} by {reporter.vessel.GetName()} on team {reporter.Team}");
             }
         }
 
@@ -1322,9 +1478,10 @@ namespace BDArmory.UI
         public static void AddTarget(TargetInfo target, BDTeam reportingTeam)
         {
             if (target.Team == null) return;
-            if (!BDATargetManager.TargetList(reportingTeam).Contains(target))
+            List<TargetInfo> targetList = BDATargetManager.TargetList(reportingTeam);
+            if (!targetList.Contains(target))
             {
-                BDATargetManager.TargetList(reportingTeam).Add(target);
+                targetList.Add(target);
             }
         }
 
@@ -1355,7 +1512,7 @@ namespace BDArmory.UI
                     if (target.Current == null) continue;
                     if (target.Current.NumFriendliesEngaging(mf.Team) >= 2) continue;
                     if (target.Current.WeaponManager == null) continue;
-                    if ((mf.multiTargetNum > 1 || mf.multiMissileTgtNum > 1) && mf.targetsAssigned.Contains(target.Current)) continue;
+                    if ((mf.MultiTargetNum > 1 || mf.multiMissileTgtNum > 1) && mf.targetsAssigned.Contains(target.Current)) continue;
                     //if (mf.vessel.GetName().Contains(BDArmorySettings.REMOTE_ORCHESTRATION_NPC_SWAPPER) && target.Current.Vessel.GetName().Contains(BDArmorySettings.REMOTE_ORCHESTRATION_NPC_SWAPPER)) continue;
                     if (target.Current && target.Current.Vessel && target.Current.isFlying && !target.Current.isMissile && target.Current.isThreat)
                     {
@@ -1451,8 +1608,8 @@ namespace BDArmory.UI
                 {
                     if (target.Current == null) continue;
                     if (target.Current.WeaponManager == null) continue;
-                    if ((mf.multiTargetNum > 1 || mf.multiMissileTgtNum > 1) && mf.targetsAssigned.Contains(target.Current)) continue;
-                    if (target.Current && target.Current.Vessel && mf.CanSeeTarget(target.Current) && !target.Current.isMissile && target.Current.SafeOrbitalIntercept(mf))
+                    if ((mf.MultiTargetNum > 1 || mf.multiMissileTgtNum > 1) && mf.targetsAssigned.Contains(target.Current)) continue;
+                    if (target.Current && target.Current.Vessel && mf.CanSeeTarget(target.Current, true, true) >= MissileFire.TargetVisibility.RecentlyVisible && !target.Current.isMissile && target.Current.SafeOrbitalIntercept(mf))
                     {
                         if (finalTarget == null || (target.Current.IsCloser(finalTarget, mf)))
                         {
@@ -1473,7 +1630,7 @@ namespace BDArmory.UI
                     if (target.Current == null) continue;
                     if (target.Current.WeaponManager == null) continue;
                     //if ((mf.multiTargetNum > 1 || mf.multiMissileTgtNum > 1) && mf.targetsAssigned.Contains(target.Current)) continue;
-                    if (target.Current && target.Current.Vessel && mf.CanSeeTarget(target.Current) && !excluding.Contains(target.Current) && target.Current.SafeOrbitalIntercept(mf))
+                    if (target.Current && target.Current.Vessel && mf.CanSeeTarget(target.Current, true, true) > 0 && !excluding.Contains(target.Current) && target.Current.SafeOrbitalIntercept(mf))
                     {
                         finalTargets.Add(target.Current);
                     }
@@ -1490,8 +1647,8 @@ namespace BDArmory.UI
                 {
                     if (target.Current == null || target.Current.Vessel == null) continue;
                     if (target.Current.WeaponManager == null) continue;
-                    if ((mf.multiTargetNum > 1 || mf.multiMissileTgtNum > 1) && mf.targetsAssigned.Contains(target.Current)) continue;
-                    if (mf.CanSeeTarget(target.Current) && !target.Current.isMissile && target.Current.isThreat && target.Current.SafeOrbitalIntercept(mf))
+                    if ((mf.MultiTargetNum > 1 || mf.multiMissileTgtNum > 1) && mf.targetsAssigned.Contains(target.Current)) continue;
+                    if (mf.CanSeeTarget(target.Current, true, true) > 0 && !target.Current.isMissile && target.Current.isThreat && target.Current.SafeOrbitalIntercept(mf))
                     {
                         if (finalTarget == null || target.Current.NumFriendliesEngaging(mf.Team) < finalTarget.NumFriendliesEngaging(mf.Team))
                         {
@@ -1514,8 +1671,8 @@ namespace BDArmory.UI
                 {
                     if (target.Current == null || target.Current.Vessel == null) continue;
                     if (target.Current.WeaponManager == null) continue;
-                    if ((mf.multiTargetNum > 1 || mf.multiMissileTgtNum > 1) && mf.targetsAssigned.Contains(target.Current)) continue;
-                    if (mf.CanSeeTarget(target.Current) && !target.Current.isMissile && target.Current.isThreat && target.Current.SafeOrbitalIntercept(mf))
+                    if ((mf.MultiTargetNum > 1 || mf.multiMissileTgtNum > 1) && mf.targetsAssigned.Contains(target.Current)) continue;
+                    if (mf.CanSeeTarget(target.Current, true, true) > 0 && !target.Current.isMissile && target.Current.isThreat && target.Current.SafeOrbitalIntercept(mf))
                     {
                         float theta = VectorUtils.Angle(mf.vessel.srf_vel_direction, target.Current.transform.position - mf.vessel.transform.position);
                         float distance = (mf.vessel.transform.position - target.Current.position).magnitude;
@@ -1545,8 +1702,9 @@ namespace BDArmory.UI
                     var targetMf = target.Current.WeaponManager;
                     if (targetMf == null) continue;
                     //Debug.Log("[BDArmory.BDATargetmanager]: evaluating " + target.Current.Vessel.GetName());
-                    if ((mf.multiTargetNum > 1 || mf.multiMissileTgtNum > 1) && mf.targetsAssigned.Contains(target.Current)) continue;
-                    if (target.Current != null && target.Current.Vessel && mf.CanSeeTarget(target.Current) && !target.Current.isMissile && target.Current.isThreat && target.Current.SafeOrbitalIntercept(mf))
+                    if ((mf.MultiTargetNum > 1 || mf.multiMissileTgtNum > 1) && mf.targetsAssigned.Contains(target.Current)) continue;
+                    var tgtVisibility = mf.CanSeeTarget(target.Current, true, true);
+                    if (target.Current != null && target.Current.Vessel && tgtVisibility >= MissileFire.TargetVisibility.RecentlyVisible && !target.Current.isMissile && target.Current.isThreat && target.Current.SafeOrbitalIntercept(mf))
                     {
                         float targetScore = (target.Current == mf.currentTarget ? mf.targetBias : 1f) * (
                             1f +
@@ -1564,7 +1722,8 @@ namespace BDArmory.UI
                             mf.targetWeightProtectTeammate * target.Current.TargetPriProtectTeammate(targetMf, mf) +
                             mf.targetWeightProtectVIP * target.Current.TargetPriProtectVIP(targetMf, mf) +
                             mf.targetWeightAttackVIP * target.Current.TargetPriAttackVIP(targetMf) +
-                            (target.Current.Vessel.IsControllable ? 0f : mf.targetWeightUncontrolled));
+                            (target.Current.Vessel.IsControllable ? 0f : mf.targetWeightUncontrolled)) *
+                            (tgtVisibility == MissileFire.TargetVisibility.RecentlyVisible ? 0.5f : 1f);
                         if (BDArmorySettings.DEBUG_AI || BDArmorySettings.DEBUG_TELEMETRY) debugTargetScores.Add((target.Current.Vessel.GetName(), targetScore));
                         if (finalTarget == null || targetScore > finalTargetScore)
                         {
@@ -1593,8 +1752,8 @@ namespace BDArmory.UI
                 while (target.MoveNext())
                 {
                     if (target.Current == null) continue;
-                    if ((mf.multiTargetNum > 1 || mf.multiMissileTgtNum > 1) && mf.targetsAssigned.Contains(target.Current)) continue;
-                    if (target.Current && target.Current.Vessel && target.Current.isMissile && target.Current.isThreat && mf.CanSeeTarget(target.Current))
+                    if ((mf.MultiTargetNum > 1 || mf.multiMissileTgtNum > 1) && mf.targetsAssigned.Contains(target.Current)) continue;
+                    if (target.Current && target.Current.Vessel && target.Current.isMissile && target.Current.isThreat && mf.CanSeeTarget(target.Current, true, true) == MissileFire.TargetVisibility.Visible) //assuming you actually need to know *where* the missile is to engage it (barring silliness like nuclear airburst antimissile interceptors)
                     {
                         if (target.Current.MissileBaseModule)
                         {
@@ -1634,8 +1793,8 @@ namespace BDArmory.UI
                 while (target.MoveNext())
                 {
                     if (target.Current == null) continue;
-                    if ((mf.multiTargetNum > 1 || mf.multiMissileTgtNum > 1) && mf.targetsAssigned.Contains(target.Current)) continue;
-                    if (target.Current && target.Current.Vessel && mf.CanSeeTarget(target.Current) && target.Current.isMissile && RadarUtils.MissileIsThreat(target.Current.MissileBaseModule, mf, false))
+                    if ((mf.MultiTargetNum > 1 || mf.multiMissileTgtNum > 1) && mf.targetsAssigned.Contains(target.Current)) continue;
+                    if (target.Current && target.Current.Vessel && mf.CanSeeTarget(target.Current, true, true) == MissileFire.TargetVisibility.Visible && target.Current.isMissile && RadarUtils.MissileIsThreat(target.Current.MissileBaseModule, mf, false))
                     {
                         if (target.Current.NumFriendliesEngaging(mf.Team) == 0)
                         {
@@ -1654,8 +1813,8 @@ namespace BDArmory.UI
                 while (target.MoveNext())
                 {
                     if (target.Current == null) continue;
-                    if ((mf.multiTargetNum > 1 || mf.multiMissileTgtNum > 1) && mf.targetsAssigned.Contains(target.Current)) continue;
-                    if (target.Current && target.Current.Vessel && mf.CanSeeTarget(target.Current) && target.Current.isMissile)
+                    if ((mf.MultiTargetNum > 1 || mf.multiMissileTgtNum > 1) && mf.targetsAssigned.Contains(target.Current)) continue;
+                    if (target.Current && target.Current.Vessel && mf.CanSeeTarget(target.Current, true, true) == MissileFire.TargetVisibility.Visible && target.Current.isMissile)
                     {
                         bool isHostile = false;
                         if (target.Current.isThreat)
@@ -1680,10 +1839,10 @@ namespace BDArmory.UI
                 {
                     if (target.Current == null) continue;
                     if (mf.PDMslTgts.Contains(target.Current)) continue;
-                    //Debug.Log($"[BDArmory.BDAtargetManager - {(mf.vessel != null ? mf.vessel.GetName() : "null")}] closestMissileThreat, checking {target.Current.Vessel.name}");
-                    if (target.Current && target.Current.Vessel && target.Current.isMissile && mf.CanSeeTarget(target.Current))
+                    //Debug.Log($"[BDArmory.BDAtargetManager - {(mf.vessel != null ? mf.vessel.GetName() : "null")}] closestMissileThreat, checking {target.Current.Vessel.vesselName}");
+                    if (target.Current && target.Current.Vessel && target.Current.isMissile && mf.CanSeeTarget(target.Current, true, true) == MissileFire.TargetVisibility.Visible)
                     {
-                        //Debug.Log($"[BDArmory.BDAtargetManager - {(mf.vessel != null ? mf.vessel.GetName() : "null")}] closestMissileThreat, {target.Current.Vessel.name} is missile...");
+                        //Debug.Log($"[BDArmory.BDAtargetManager - {(mf.vessel != null ? mf.vessel.GetName() : "null")}] closestMissileThreat, {target.Current.Vessel.vesselName} is missile...");
                         if (RadarUtils.MissileIsThreat(target.Current.MissileBaseModule, mf, false, true))
                         {
                             //if (target.Current.NumFriendliesEngaging(mf.Team) >= 0) continue;

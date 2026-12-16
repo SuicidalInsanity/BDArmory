@@ -35,7 +35,7 @@ namespace BDArmory.Control
 
         [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_SteerKi", //Steer Ki
             groupName = "pilotAI_PID", groupDisplayName = "#LOC_BDArmory_AI_PID", groupStartCollapsed = true),
-            UI_FloatRange(minValue = 0.01f, maxValue = 1f, stepIncrement = 0.01f, scene = UI_Scene.All)]
+            UI_FloatRange(minValue = 0f, maxValue = 1f, stepIncrement = 0.01f, scene = UI_Scene.All)]
         public float steerKiAdjust = 0.4f;
 
         [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_SteerDamping", //Steer Damping
@@ -185,7 +185,7 @@ namespace BDArmory.Control
 
         [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_3AxisPIDPitchKi",
             groupName = "pilotAI_PID", groupDisplayName = "#LOC_BDArmory_AI_PID", groupStartCollapsed = true),
-            UI_FloatRange(minValue = 0.01f, maxValue = 1f, stepIncrement = 0.01f, scene = UI_Scene.All)]
+            UI_FloatRange(minValue = 0f, maxValue = 1f, stepIncrement = 0.01f, scene = UI_Scene.All)]
         public float threeAxisPIDPitchKi = 0.4f;
 
         [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_3AxisPIDPitchDamping",
@@ -200,7 +200,7 @@ namespace BDArmory.Control
 
         [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_3AxisPIDYawKi",
             groupName = "pilotAI_PID", groupDisplayName = "#LOC_BDArmory_AI_PID", groupStartCollapsed = true),
-            UI_FloatRange(minValue = 0.01f, maxValue = 1f, stepIncrement = 0.01f, scene = UI_Scene.All)]
+            UI_FloatRange(minValue = 0f, maxValue = 1f, stepIncrement = 0.01f, scene = UI_Scene.All)]
         public float threeAxisPIDYawKi = 0.4f;
 
         [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_3AxisPIDYawDamping",
@@ -215,7 +215,7 @@ namespace BDArmory.Control
 
         [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_3AxisPIDRollKi",
             groupName = "pilotAI_PID", groupDisplayName = "#LOC_BDArmory_AI_PID", groupStartCollapsed = true),
-            UI_FloatRange(minValue = 0.01f, maxValue = 1f, stepIncrement = 0.01f, scene = UI_Scene.All)]
+            UI_FloatRange(minValue = 0f, maxValue = 1f, stepIncrement = 0.01f, scene = UI_Scene.All)]
         public float threeAxisPIDRollKi = 0.4f;
 
         [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_3AxisPIDRollDamping",
@@ -346,18 +346,6 @@ namespace BDArmory.Control
             groupName = "pilotAI_Altitudes", groupDisplayName = "#LOC_BDArmory_AI_Altitudes", groupStartCollapsed = true),
             UI_Toggle(enabledText = "#LOC_BDArmory_Enabled", disabledText = "#LOC_BDArmory_Disabled", scene = UI_Scene.All)]
         public bool maxAltitudeToggle = false;
-
-        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_BombingAltitude", //Min Altitude
-            groupName = "pilotAI_Altitudes", groupDisplayName = "#LOC_BDArmory_AI_Altitudes", groupStartCollapsed = true),
-            UI_FloatRange(minValue = 100f, maxValue = 2000, stepIncrement = 10f, scene = UI_Scene.All)]
-        public float bombingAltitude = 500;
-
-        public float finalBombingAlt;
-
-        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_DiveBombing", advancedTweakable = true,
-            groupName = "pilotAI_Altitudes", groupDisplayName = "#LOC_BDArmory_AI_Altitudes", groupStartCollapsed = true),
-            UI_Toggle(enabledText = "#LOC_BDArmory_Enabled", disabledText = "#LOC_BDArmory_Disabled", scene = UI_Scene.All)]
-        public bool divebombing = false;
         #endregion
 
         #region Speeds
@@ -443,16 +431,6 @@ namespace BDArmory.Control
             UI_FloatRange(minValue = 10f, maxValue = 180f, stepIncrement = 5f, scene = UI_Scene.All)]
         public float maxBank = 180f;
 
-        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_WaypointPreRollTime", advancedTweakable = true, //Waypoint Pre-Roll Time
-            groupName = "pilotAI_ControlLimits", groupDisplayName = "#LOC_BDArmory_AI_ControlLimits", groupStartCollapsed = true),
-            UI_FloatRange(minValue = 0f, maxValue = 2f, stepIncrement = 0.05f, scene = UI_Scene.All)]
-        public float waypointPreRollTime = 0.5f;
-
-        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_WaypointYawAuthorityTime", advancedTweakable = true, //Waypoint Yaw Authority Time
-            groupName = "pilotAI_ControlLimits", groupDisplayName = "#LOC_BDArmory_AI_ControlLimits", groupStartCollapsed = true),
-            UI_FloatRange(minValue = 0f, maxValue = 10f, stepIncrement = 0.1f, scene = UI_Scene.All)]
-        public float waypointYawAuthorityTime = 5f;
-
         [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_MaxAllowedGForce", //Max G
             groupName = "pilotAI_ControlLimits", groupDisplayName = "#LOC_BDArmory_AI_ControlLimits", groupStartCollapsed = true),
             UI_FloatRange(minValue = 2f, maxValue = 45f, stepIncrement = 0.5f, scene = UI_Scene.All)]
@@ -479,6 +457,29 @@ namespace BDArmory.Control
             groupName = "pilotAI_ControlLimits", groupDisplayName = "#LOC_BDArmory_AI_ControlLimits", groupStartCollapsed = true),
             UI_FloatRange(minValue = -90f, maxValue = 90f, stepIncrement = 5f, scene = UI_Scene.All)]
         public float ImmelmannPitchUpBias = 10f; // °/s
+        #endregion
+
+        #region Bombing
+        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_DiveBombing", advancedTweakable = true,
+            groupName = "pilotAI_Bombing", groupDisplayName = "#LOC_BDArmory_AI_Bombing", groupStartCollapsed = true),
+            UI_Toggle(enabledText = "#LOC_BDArmory_Enabled", disabledText = "#LOC_BDArmory_Disabled", scene = UI_Scene.All)]
+        public bool divebombing = false;
+
+        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_BombingAltitude",
+            groupName = "pilotAI_Bombing", groupDisplayName = "#LOC_BDArmory_AI_Bombing", groupStartCollapsed = true),
+            UI_FloatRange(minValue = 100f, maxValue = 3000, stepIncrement = 50f, scene = UI_Scene.All)]
+        public float bombingAltitude = 500;
+        public float finalBombingAltitude;
+
+        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_DiveBombingAngle",
+            groupName = "pilotAI_Bombing", groupDisplayName = "#LOC_BDArmory_AI_Bombing", groupStartCollapsed = true),
+            UI_FloatRange(minValue = 30f, maxValue = 90f, stepIncrement = 1f, scene = UI_Scene.All)]
+        public float divebombingAngle = 60f;
+
+        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_BombingExtendDistance", advancedTweakable = true, //Bombing Extend Distance Bombing
+            groupName = "pilotAI_Bombing", groupDisplayName = "#LOC_BDArmory_AI_Bombing", groupStartCollapsed = true),
+            UI_FloatRange(minValue = 0f, maxValue = 5000f, stepIncrement = 50f, scene = UI_Scene.All)]
+        public float extendDistanceBombing = 1000f; // Doesn't include expected (unguided) bomb drop distance.
         #endregion
 
         #region EvadeExtend
@@ -517,6 +518,11 @@ namespace BDArmory.Control
             groupName = "pilotAI_EvadeExtend", groupDisplayName = "#LOC_BDArmory_AI_EvadeExtend", groupStartCollapsed = true),
             UI_Toggle(enabledText = "#LOC_BDArmory_Enabled", disabledText = "#LOC_BDArmory_Disabled", scene = UI_Scene.All),]
         public bool evasionMissileKinematic = false;
+
+        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_EvasionMissileEmergencyNotch", advancedTweakable = true, //Missile Emergency Notch Threshold
+            groupName = "pilotAI_EvadeExtend", groupDisplayName = "#LOC_BDArmory_AI_EvadeExtend", groupStartCollapsed = true),
+            UI_FloatRange(minValue = 0f, maxValue = 100f, stepIncrement = 1f, scene = UI_Scene.All)]
+        public float evasionMissileEmergencyNotchVel = 0f;
 
         [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_CollisionAvoidanceThreshold", advancedTweakable = true, //Vessel collision avoidance threshold
             groupName = "pilotAI_EvadeExtend", groupDisplayName = "#LOC_BDArmory_AI_EvadeExtend", groupStartCollapsed = true),
@@ -563,11 +569,6 @@ namespace BDArmory.Control
             groupName = "pilotAI_EvadeExtend", groupDisplayName = "#LOC_BDArmory_AI_EvadeExtend", groupStartCollapsed = true),
             UI_FloatRange(minValue = 0f, maxValue = 5000f, stepIncrement = 50f, scene = UI_Scene.All)]
         public float extendDistanceAirToGroundGuns = 1500f;
-
-        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_ExtendDistanceAirToGround", advancedTweakable = true, //Extend Distance Air-To-Ground
-            groupName = "pilotAI_EvadeExtend", groupDisplayName = "#LOC_BDArmory_AI_EvadeExtend", groupStartCollapsed = true),
-            UI_FloatRange(minValue = 0f, maxValue = 5000f, stepIncrement = 50f, scene = UI_Scene.All)]
-        public float extendDistanceAirToGround = 2000f; // Doesn't include expected (unguided) bomb drop distance.
 
         [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_ExtendTargetVel", advancedTweakable = true, //Extend Target Velocity Factor
             groupName = "pilotAI_EvadeExtend", groupDisplayName = "#LOC_BDArmory_AI_EvadeExtend", groupStartCollapsed = true),
@@ -629,12 +630,6 @@ namespace BDArmory.Control
             groupName = "pilotAI_Terrain", groupDisplayName = "#LOC_BDArmory_AI_Terrain", groupStartCollapsed = true),
             UI_FloatRange(minValue = 0f, maxValue = 2f, stepIncrement = 0.02f, scene = UI_Scene.All)]
         public float postTerrainAvoidanceCoolDownDuration = 1f; // Duration after exiting terrain avoidance to ease out of pulling away from terrain.
-
-        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_WaypointTerrainAvoidance", advancedTweakable = true,//Waypoint terrain avoidance.
-            groupName = "pilotAI_Terrain", groupDisplayName = "#LOC_BDArmory_AI_Terrain", groupStartCollapsed = true),
-            UI_FloatRange(minValue = 0f, maxValue = 1f, stepIncrement = 0.01f, scene = UI_Scene.All)]
-        public float waypointTerrainAvoidance = 0.5f;
-        float waypointTerrainAvoidanceSmoothingFactor = 0.933f;
         #endregion
 
         #region Ramming
@@ -652,6 +647,39 @@ namespace BDArmory.Control
             groupName = "pilotAI_Ramming", groupDisplayName = "#LOC_BDArmory_AI_Ramming", groupStartCollapsed = true),
             UI_FloatRange(minValue = 0f, maxValue = 0.2f, stepIncrement = 0.01f, scene = UI_Scene.All)]
         public float controlSurfaceLag = 0.01f; // Lag time in response of control surfaces.
+        #endregion
+
+        #region Waypoints
+        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_WaypointPreRollTime", advancedTweakable = true, //Waypoint Pre-Roll Time
+            groupName = "pilotAI_Waypoints", groupDisplayName = "#LOC_BDArmory_AI_Waypoints", groupStartCollapsed = true),
+            UI_FloatRange(minValue = 0f, maxValue = 2f, stepIncrement = 0.05f, scene = UI_Scene.All)]
+        public float waypointPreRollTime = 0.5f;
+
+        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_WaypointYawAuthorityTime", advancedTweakable = true, //Waypoint Yaw Authority Time
+            groupName = "pilotAI_Waypoints", groupDisplayName = "#LOC_BDArmory_AI_Waypoints", groupStartCollapsed = true),
+            UI_FloatRange(minValue = 0f, maxValue = 10f, stepIncrement = 0.1f, scene = UI_Scene.All)]
+        public float waypointYawAuthorityTime = 5f;
+
+        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_WaypointControlJerkPreventionTime", advancedTweakable = true, //Waypoint Control Jerk Prevention Time
+            groupName = "pilotAI_Waypoints", groupDisplayName = "#LOC_BDArmory_AI_Waypoints", groupStartCollapsed = true),
+            UI_FloatRange(minValue = 0f, maxValue = 2f, stepIncrement = 0.05f, scene = UI_Scene.All)]
+        public float waypointControlJerkPreventionTime = 0.5f;
+
+        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_WaypointMaxSpeedReductionFactor", advancedTweakable = true, //Waypoint Max Speed Reduction Factor
+            groupName = "pilotAI_Waypoints", groupDisplayName = "#LOC_BDArmory_AI_Waypoints", groupStartCollapsed = true),
+            UI_FloatSemiLogRange(minValue = 1e-4f, maxValue = 5e-2f, sigFig = 2, withZero = true, scene = UI_Scene.All)]
+        public float waypointMaxSpeedReductionFactor = 0f;
+
+        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_WaypointSlowDownLeadTime", advancedTweakable = true, //Waypoint Slow-Down Lead Time
+            groupName = "pilotAI_Waypoints", groupDisplayName = "#LOC_BDArmory_AI_Waypoints", groupStartCollapsed = true),
+            UI_FloatRange(minValue = 0f, maxValue = 10f, stepIncrement = 0.1f, scene = UI_Scene.All)]
+        public float waypointSlowDownLeadTime = 3f;
+
+        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_WaypointTerrainAvoidance", advancedTweakable = true,//Waypoint terrain avoidance.
+            groupName = "pilotAI_Waypoints", groupDisplayName = "#LOC_BDArmory_AI_Waypoints", groupStartCollapsed = true),
+            UI_FloatRange(minValue = 0f, maxValue = 1f, stepIncrement = 0.01f, scene = UI_Scene.All)]
+        public float waypointTerrainAvoidance = 0.5f;
+        float waypointTerrainAvoidanceSmoothingFactor = 0.933f;
         #endregion
 
         [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_SliderResolution", advancedTweakable = true), // Slider Resolution
@@ -693,11 +721,12 @@ namespace BDArmory.Control
             { nameof(extendDistanceAirToAir), 20000f },
             { nameof(extendAngleAirToAir), 90f },
             { nameof(extendDistanceAirToGroundGuns), 20000f },
-            { nameof(extendDistanceAirToGround), 20000f },
+            { nameof(extendDistanceBombing), 20000f },
             { nameof(minEvasionTime), 10f },
             { nameof(evasionNonlinearity), 90f },
             { nameof(evasionThreshold), 300f },
             { nameof(evasionTimeThreshold), 30f },
+            { nameof(evasionMissileEmergencyNotchVel), 200f },
             { nameof(vesselStandoffDistance), 5000f },
             { nameof(turnRadiusTwiddleFactorMin), 10f},
             { nameof(turnRadiusTwiddleFactorMax), 10f},
@@ -777,6 +806,7 @@ namespace BDArmory.Control
                 altSemiLogValues[fieldName] = temp;
             }
             OnAutoTuneOptionsChanged(); // Reset auto-tuning again (including the gradient) so that the correct PID limits are used.
+            BDArmoryAIGUI.Instance.RefreshInputFields();
         }
 
         [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_AI_Standby"),//Standby Mode
@@ -824,7 +854,7 @@ namespace BDArmory.Control
                 }
                 storedSettings[vesselName].Add(new System.Tuple<string, object>(field.Name, field.GetValue(this)));
             }
-            Events["RestoreSettings"].active = true;
+            Events[nameof(RestoreSettings)].active = true;
             if (BDArmorySettings.DEBUG_AI) Debug.Log($"[BDArmory.BDModulePilotAI]: Stored AI settings for {vesselName}: " + string.Join(", ", storedSettings[vesselName].Select(s => s.Item1 + "=" + s.Item2)));
         }
         [KSPEvent(advancedTweakable = false, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_RestoreSettings", active = false)]//Restore Settings
@@ -884,7 +914,7 @@ namespace BDArmory.Control
                 }
             }
             StoreFARControlSurfaceSettings();
-            Events["RestoreControlSurfaceSettings"].active = true;
+            Events[nameof(RestoreControlSurfaceSettings)].active = true;
         }
         private static Dictionary<string, Dictionary<uint, List<System.Tuple<string, object>>>> storedFARControlSurfaceSettings; // Stored control surface settings for each vessel.
         void StoreFARControlSurfaceSettings()
@@ -1097,7 +1127,7 @@ namespace BDArmory.Control
         float extendDistance;
         float lastExtendDistance = 0;
         bool extendHorizontally = true; // Measure the extendDistance horizonally (for A2G) or not (for A2A).
-        float extendDesiredMinAltitude;
+        float extendDesiredMinRadarAltitude;
         public string extendingReason = "";
         public Vessel extendTarget = null;
         Vector3 lastExtendTargetPosition;
@@ -1106,7 +1136,7 @@ namespace BDArmory.Control
         bool requestedExtend;
         Vector3 requestedExtendTpos;
         float extendRequestMinDistance = 0;
-        MissileBase extendForMissile = null;
+        MissileBase extendForMissile = null; // Extend to fire this missile, or extending after dropping this bomb.
         float extendAbortTimer = 0;
 
         public bool IsExtending
@@ -1185,7 +1215,28 @@ namespace BDArmory.Control
         bool gainAltInhibited = false; // Inhibit gain altitude to minimum altitude when chasing or evading someone as long as we're pointing upwards.
         bool gainingAlt = false, wasGainingAlt = false; // Flags for tracking when we're gaining altitude.
         Vector3 gainAltSmoothedForwardPoint = default; // Smoothing for the terrain adjustments of gaining altitude.
+        public bool IsBombing => isBombing; // Public flag for when on a bombing run.
         bool isBombing = false; // Flag for changing altitude behaviour when bombing.
+        public bool DivebombStarted
+        {
+            get; private set
+            {
+                if (field != value)
+                {
+                    divebombCorrection.Reset(0);
+                    bombingLateralCorrection.Reset(0);
+                    DivebombProgress = 0;
+                }
+                field = value;
+            }
+        } = false;
+        public float DivebombProgress { get; private set; } // How far through the divebomb we've progressed.
+        public float DivebombReleaseMaxAltitude { get; private set; } // Don't release bombs too early when diving.
+        public float DivebombReleaseMinSafeAltitude { get; private set; } // Below this we may trigger terrain avoidance (against ground targets).
+        public PID divebombCorrection; // For fine-tuning the divebombing dive angle.
+        [KSPField(isPersistant = true, guiActive = false)] public string divebombCorrectionPIDConfig = "";
+        public PID bombingLateralCorrection; // For fine-tuning the side-to-side fly-to position when bombing or divebombing.
+        [KSPField(isPersistant = true, guiActive = false)] public string bombingLateralCorrectionPIDConfig = "";
 
         Vector3 prevTargetDir;
         bool useVelRollTarget;
@@ -1242,6 +1293,7 @@ namespace BDArmory.Control
 #endif
         Vector3 angVelRollTarget;
         Vector3 debugBreakDirection = default;
+        public Vector3 bombingTargetPrediction; // Override for the position of the bombing target in MissileFire for divebombing.
         #endregion
 
         #region Wing Command
@@ -1344,21 +1396,21 @@ namespace BDArmory.Control
 
         void SetFieldClamps()
         {
-            var minAltField = (UI_FloatRange)Fields["minAltitude"].uiControlEditor;
+            var minAltField = (UI_FloatRange)Fields[nameof(minAltitude)].uiControlEditor;
             minAltField.onFieldChanged = ClampFields;
-            minAltField = (UI_FloatRange)Fields["minAltitude"].uiControlFlight;
+            minAltField = (UI_FloatRange)Fields[nameof(minAltitude)].uiControlFlight;
             minAltField.onFieldChanged = ClampFields;
-            var defaultAltField = (UI_FloatRange)Fields["defaultAltitude"].uiControlEditor;
+            var defaultAltField = (UI_FloatRange)Fields[nameof(defaultAltitude)].uiControlEditor;
             defaultAltField.onFieldChanged = ClampFields;
-            defaultAltField = (UI_FloatRange)Fields["defaultAltitude"].uiControlFlight;
+            defaultAltField = (UI_FloatRange)Fields[nameof(defaultAltitude)].uiControlFlight;
             defaultAltField.onFieldChanged = ClampFields;
-            var maxAltField = (UI_FloatRange)Fields["maxAltitude"].uiControlEditor;
+            var maxAltField = (UI_FloatRange)Fields[nameof(maxAltitude)].uiControlEditor;
             maxAltField.onFieldChanged = ClampFields;
-            maxAltField = (UI_FloatRange)Fields["maxAltitude"].uiControlFlight;
+            maxAltField = (UI_FloatRange)Fields[nameof(maxAltitude)].uiControlFlight;
             maxAltField.onFieldChanged = ClampFields;
-            var autoTuningAltField = (UI_FloatRange)Fields["autoTuningAltitude"].uiControlFlight;
+            var autoTuningAltField = (UI_FloatRange)Fields[nameof(autoTuningAltitude)].uiControlFlight;
             autoTuningAltField.onFieldChanged = ClampFields;
-            var autoTuningSpeedField = (UI_FloatRange)Fields["autoTuningSpeed"].uiControlFlight;
+            var autoTuningSpeedField = (UI_FloatRange)Fields[nameof(autoTuningSpeed)].uiControlFlight;
             autoTuningSpeedField.onFieldChanged = ClampFields;
         }
 
@@ -1416,14 +1468,14 @@ namespace BDArmory.Control
 
         void SetOnMaxAltitudeChanged()
         {
-            UI_Toggle field = (UI_Toggle)(HighLogic.LoadedSceneIsFlight ? Fields["maxAltitudeToggle"].uiControlFlight : Fields["maxAltitudeToggle"].uiControlEditor);
+            UI_Toggle field = (UI_Toggle)(HighLogic.LoadedSceneIsFlight ? Fields[nameof(maxAltitudeToggle)].uiControlFlight : Fields[nameof(maxAltitudeToggle)].uiControlEditor);
             field.onFieldChanged = ToggleMaxAltitude;
             ToggleMaxAltitude();
         }
         void ToggleMaxAltitude(BaseField field = null, object obj = null)
         {
             maxAltitudeEnabled = maxAltitudeToggle;
-            var maxAltitudeField = Fields["maxAltitude"];
+            var maxAltitudeField = Fields[nameof(maxAltitude)];
             maxAltitudeField.guiActive = maxAltitudeToggle;
             maxAltitudeField.guiActiveEditor = maxAltitudeToggle;
             if (!maxAltitudeToggle)
@@ -1431,17 +1483,17 @@ namespace BDArmory.Control
         }
         void SetMinCollisionAvoidanceLookAheadPeriod()
         {
-            var minCollisionAvoidanceLookAheadPeriod = (UI_FloatRange)Fields["vesselCollisionAvoidanceLookAheadPeriod"].uiControlEditor;
+            var minCollisionAvoidanceLookAheadPeriod = (UI_FloatRange)Fields[nameof(vesselCollisionAvoidanceLookAheadPeriod)].uiControlEditor;
             minCollisionAvoidanceLookAheadPeriod.minValue = vesselCollisionAvoidanceTickerFreq * Time.fixedDeltaTime;
-            minCollisionAvoidanceLookAheadPeriod = (UI_FloatRange)Fields["vesselCollisionAvoidanceLookAheadPeriod"].uiControlFlight;
+            minCollisionAvoidanceLookAheadPeriod = (UI_FloatRange)Fields[nameof(vesselCollisionAvoidanceLookAheadPeriod)].uiControlFlight;
             minCollisionAvoidanceLookAheadPeriod.minValue = vesselCollisionAvoidanceTickerFreq * Time.fixedDeltaTime;
         }
 
         void SetOnExtendAngleA2AChanged()
         {
-            UI_FloatRange field = (UI_FloatRange)Fields["extendAngleAirToAir"].uiControlEditor;
+            UI_FloatRange field = (UI_FloatRange)Fields[nameof(extendAngleAirToAir)].uiControlEditor;
             field.onFieldChanged = OnExtendAngleA2AChanged;
-            field = (UI_FloatRange)Fields["extendAngleAirToAir"].uiControlFlight;
+            field = (UI_FloatRange)Fields[nameof(extendAngleAirToAir)].uiControlFlight;
             field.onFieldChanged = OnExtendAngleA2AChanged;
             OnExtendAngleA2AChanged();
         }
@@ -1452,9 +1504,9 @@ namespace BDArmory.Control
 
         void SetOnTerrainAvoidanceCriticalAngleChanged()
         {
-            UI_FloatRange field = (UI_FloatRange)Fields["terrainAvoidanceCriticalAngle"].uiControlEditor;
+            UI_FloatRange field = (UI_FloatRange)Fields[nameof(terrainAvoidanceCriticalAngle)].uiControlEditor;
             field.onFieldChanged = OnTerrainAvoidanceCriticalAngleChanged;
-            field = (UI_FloatRange)Fields["terrainAvoidanceCriticalAngle"].uiControlFlight;
+            field = (UI_FloatRange)Fields[nameof(terrainAvoidanceCriticalAngle)].uiControlFlight;
             field.onFieldChanged = OnTerrainAvoidanceCriticalAngleChanged;
             OnTerrainAvoidanceCriticalAngleChanged();
         }
@@ -1465,7 +1517,7 @@ namespace BDArmory.Control
 
         void SetOnImmelmannTurnAngleChanged()
         {
-            var field = (UI_FloatRange)Fields["ImmelmannTurnAngle"].uiControlFlight;
+            var field = (UI_FloatRange)Fields[nameof(ImmelmannTurnAngle)].uiControlFlight;
             field.onFieldChanged = OnImmelmannTurnAngleChanged;
             OnImmelmannTurnAngleChanged();
         }
@@ -1476,7 +1528,7 @@ namespace BDArmory.Control
 
         void SetOnBrakingPriorityChanged()
         {
-            var field = (UI_FloatRange)Fields["brakingPriority"].uiControlFlight;
+            var field = (UI_FloatRange)Fields[nameof(brakingPriority)].uiControlFlight;
             field.onFieldChanged = OnBrakingPriorityChanged;
             OnBrakingPriorityChanged();
         }
@@ -1487,7 +1539,7 @@ namespace BDArmory.Control
 
         void SetOnMaxSpeedChanged()
         {
-            UI_FloatRange field = (UI_FloatRange)Fields["maxSpeed"].uiControlFlight;
+            UI_FloatRange field = (UI_FloatRange)Fields[nameof(maxSpeed)].uiControlFlight;
             field.onFieldChanged = OnMaxSpeedChanged;
             OnMaxSpeedChanged();
         }
@@ -1524,6 +1576,7 @@ namespace BDArmory.Control
         public void OnPIDTogglesChanged(BaseField field = null, object obj = null)
         {
             ToggleDynamicPIDFields(); // Reconfigure the dynamic PID fields in the PAW.
+            if (field != null) this.UpdateToggle(field, obj);
         }
         public void ToggleDynamicPIDFields()
         {
@@ -1531,7 +1584,7 @@ namespace BDArmory.Control
 
             // Static damping
             {
-                var field = Fields["steerDamping"];
+                var field = Fields[nameof(steerDamping)];
                 field.guiActive = field.guiActiveEditor = !dynamicSteerDamping && !threeAxisSteerDamping && !threeAxisPID;
             }
 
@@ -1590,7 +1643,7 @@ namespace BDArmory.Control
 
         void SetOnAutoTuningRecenteringDistanceChanged()
         {
-            UI_FloatRange field = (UI_FloatRange)(HighLogic.LoadedSceneIsFlight ? Fields["autoTuningRecenteringDistance"].uiControlFlight : Fields["autoTuningRecenteringDistance"].uiControlEditor);
+            UI_FloatRange field = (UI_FloatRange)(HighLogic.LoadedSceneIsFlight ? Fields[nameof(autoTuningRecenteringDistance)].uiControlFlight : Fields[nameof(autoTuningRecenteringDistance)].uiControlEditor);
             field.onFieldChanged = OnAutoTuningRecenteringDistanceChanged;
             OnAutoTuningRecenteringDistanceChanged();
         }
@@ -1601,7 +1654,7 @@ namespace BDArmory.Control
 
         IEnumerator FixAltitudesSectionLayout() // Fix the layout of the Altitudes section by briefly disabling the fields underneath the one that was removed.
         {
-            var maxAltitudeToggleField = Fields["maxAltitudeToggle"];
+            var maxAltitudeToggleField = Fields[nameof(maxAltitudeToggle)];
             maxAltitudeToggleField.guiActive = false;
             maxAltitudeToggleField.guiActiveEditor = false;
             yield return null;
@@ -1611,7 +1664,7 @@ namespace BDArmory.Control
 
         void SetupSliderResolution()
         {
-            var sliderResolutionField = (UI_ChooseOption)(HighLogic.LoadedSceneIsFlight ? Fields["sliderResolution"].uiControlFlight : Fields["sliderResolution"].uiControlEditor);
+            var sliderResolutionField = (UI_ChooseOption)(HighLogic.LoadedSceneIsFlight ? Fields[nameof(sliderResolution)].uiControlFlight : Fields[nameof(sliderResolution)].uiControlEditor);
             sliderResolutionField.onFieldChanged = OnSliderResolutionUpdated;
             OnSliderResolutionUpdated();
         }
@@ -1689,13 +1742,13 @@ namespace BDArmory.Control
         {
             if (HighLogic.LoadedSceneIsEditor)
             {
-                UI_Toggle autoTuneToggle = (UI_Toggle)Fields["autoTune"].uiControlEditor;
+                UI_Toggle autoTuneToggle = (UI_Toggle)Fields[nameof(autoTune)].uiControlEditor;
                 autoTuneToggle.onFieldChanged = OnAutoTuneChanged;
             }
             else if (HighLogic.LoadedSceneIsFlight)
             {
                 pidAutoTuning = new PIDAutoTuning(this);
-                UI_Toggle autoTuneToggle = (UI_Toggle)Fields["autoTune"].uiControlFlight;
+                UI_Toggle autoTuneToggle = (UI_Toggle)Fields[nameof(autoTune)].uiControlFlight;
                 autoTuneToggle.onFieldChanged = OnAutoTuneChanged;
                 foreach (var field in Fields)
                 {
@@ -1769,7 +1822,7 @@ namespace BDArmory.Control
 
         void SetOnUpToElevenChanged()
         {
-            var field = (UI_Toggle)(HighLogic.LoadedSceneIsFlight ? Fields["upToEleven"].uiControlFlight : Fields["upToEleven"].uiControlEditor);
+            var field = (UI_Toggle)(HighLogic.LoadedSceneIsFlight ? Fields[nameof(upToEleven)].uiControlFlight : Fields[nameof(upToEleven)].uiControlEditor);
             field.onFieldChanged = TurnItUpToEleven; // Only triggered on UI interaction.
             if (upToEleven) TurnItUpToEleven(); // The initially loaded values are not the alternate ones.
         }
@@ -1841,6 +1894,25 @@ namespace BDArmory.Control
                 smoothedGLoad = new SmoothingF(Mathf.Exp(Mathf.Log(0.5f) * Time.fixedDeltaTime * 10f)); // Half-life of 0.1s.
                 smoothedSinAoA = new SmoothingF(Mathf.Exp(Mathf.Log(0.5f) * Time.fixedDeltaTime * 10f)); // Half-life of 0.1s.
             }
+            if ((divebombCorrection = PID.Deserialize(divebombCorrectionPIDConfig, overrides: new Dictionary<string, string>{
+                {nameof(PID.SetPoint), $"{0}"},
+                {nameof(PID.smoothInput), $"{true}"},
+                {nameof(PID.smoothingHalflife), $"{0.1f}"},
+                {nameof(PID.IntegralRescaling), $"{2f}"},
+            })) == null)
+            {
+                divebombCorrection = new() { P = 5f, I = 0.5f, D = 0.5f, TimeStep = Time.fixedDeltaTime, ILimit = 1000f, smoothInput = true, smoothingHalflife = 0.1f, debug = false };
+            }
+            if ((bombingLateralCorrection = PID.Deserialize(bombingLateralCorrectionPIDConfig, overrides: new Dictionary<string, string>{
+                {nameof(PID.SetPoint), $"{0}"},
+                {nameof(PID.smoothInput), $"{true}"},
+                {nameof(PID.smoothingHalflife), $"{0.1f}"},
+                {nameof(PID.IntegralRescaling), $"{2f}"},
+            })) == null)
+            {
+                bombingLateralCorrection = new() { P = 1f, I = 0.3f, D = 0.5f, TimeStep = Time.fixedDeltaTime, ILimit = 100f, smoothInput = true, smoothingHalflife = 0.1f, debug = false };
+            }
+
             if (BDArmorySettings.RUNWAY_PROJECT && BDArmorySettings.RUNWAY_PROJECT_ROUND == 55)
             {
                 maxBank = Mathf.Min(maxBank, 40);
@@ -1848,38 +1920,38 @@ namespace BDArmory.Control
                 maxSpeed = Mathf.Min(maxSpeed, 600);
                 if (HighLogic.LoadedSceneIsFlight)
                 {
-                    UI_FloatRange bank = (UI_FloatRange)Fields["maxBank"].uiControlFlight;
+                    UI_FloatRange bank = (UI_FloatRange)Fields[nameof(maxBank)].uiControlFlight;
                     bank.maxValue = 40;
-                    UI_FloatRange spd = (UI_FloatRange)Fields["maxSpeed"].uiControlFlight;
+                    UI_FloatRange spd = (UI_FloatRange)Fields[nameof(maxSpeed)].uiControlFlight;
                     spd.maxValue = 600;
                 }
                 else
                 {
-                    UI_FloatRange bank = (UI_FloatRange)Fields["maxBank"].uiControlEditor;
+                    UI_FloatRange bank = (UI_FloatRange)Fields[nameof(maxBank)].uiControlEditor;
                     bank.maxValue = 40;
-                    UI_FloatRange spd = (UI_FloatRange)Fields["maxSpeed"].uiControlEditor;
+                    UI_FloatRange spd = (UI_FloatRange)Fields[nameof(maxSpeed)].uiControlEditor;
                     spd.maxValue = 600;
                 }
-                Fields["postStallAoA"].guiActiveEditor = false;
-                Fields["postStallAoA"].guiActive = false;
+                Fields[nameof(postStallAoA)].guiActiveEditor = false;
+                Fields[nameof(postStallAoA)].guiActive = false;
             }
             if (BDArmorySettings.RUNWAY_PROJECT && BDArmorySettings.RUNWAY_PROJECT_ROUND == 60)
             {
                 minAltitude = Mathf.Max(minAltitude, 750);
-                UI_FloatRange minAlt = (UI_FloatRange)Fields["minAltitude"].uiControlFlight;
+                UI_FloatRange minAlt = (UI_FloatRange)Fields[nameof(minAltitude)].uiControlFlight;
                 minAlt.minValue = 750;
                 defaultAltitude = BDArmorySettings.VESSEL_SPAWN_ALTITUDE;
-                Fields["defaultAltitude"].guiActiveEditor = false;
-                Fields["defaultAltitude"].guiActive = false;
+                Fields[nameof(defaultAltitude)].guiActiveEditor = false;
+                Fields[nameof(defaultAltitude)].guiActive = false;
                 maxAllowedAoA = 2.5f;
                 postStallAoA = 5;
                 maxSpeed = Mathf.Min(250, maxSpeed);
-                UI_FloatRange spd = (UI_FloatRange)Fields["maxSpeed"].uiControlFlight;
+                UI_FloatRange spd = (UI_FloatRange)Fields[nameof(maxSpeed)].uiControlFlight;
                 spd.maxValue = 250;
-                Fields["postStallAoA"].guiActiveEditor = false;
-                Fields["postStallAoA"].guiActive = false;
-                Fields["maxAllowedAoA"].guiActiveEditor = false;
-                Fields["maxAllowedAoA"].guiActive = false;
+                Fields[nameof(postStallAoA)].guiActiveEditor = false;
+                Fields[nameof(postStallAoA)].guiActive = false;
+                Fields[nameof(maxAllowedAoA)].guiActiveEditor = false;
+                Fields[nameof(maxAllowedAoA)].guiActive = false;
             }
             SetupSliderResolution();
             SetSliderPairClamps("turnRadiusTwiddleFactorMin", "turnRadiusTwiddleFactorMax");
@@ -1902,23 +1974,34 @@ namespace BDArmory.Control
             SetOnUpToElevenChanged();
             if ((HighLogic.LoadedSceneIsFlight || HighLogic.LoadedSceneIsEditor) && storedSettings != null && storedSettings.ContainsKey(HighLogic.LoadedSceneIsFlight ? vessel.GetName() : EditorLogic.fetch.ship.shipName))
             {
-                Events["RestoreSettings"].active = true;
+                Events[nameof(RestoreSettings)].active = true;
             }
             if (HighLogic.LoadedSceneIsFlight || HighLogic.LoadedSceneIsEditor)
             {
                 var vesselName = HighLogic.LoadedSceneIsFlight ? vessel.GetName() : EditorLogic.fetch.ship.shipName;
                 if ((storedControlSurfaceSettings != null && storedControlSurfaceSettings.ContainsKey(vesselName)) || (storedFARControlSurfaceSettings != null && storedFARControlSurfaceSettings.ContainsKey(vesselName)))
                 {
-                    Events["RestoreControlSurfaceSettings"].active = true;
+                    Events[nameof(RestoreControlSurfaceSettings)].active = true;
                 }
             }
             GameEvents.onPartActionUIShown.Add(PAWFirstOpened);
+            if (HighLogic.LoadedSceneIsEditor)
+            {
+                GameEvents.onAboutToSaveShip.Add(OnAboutToSaveShip);
+            }
+        }
+
+        void OnAboutToSaveShip(ShipConstruct ship)
+        {
+            divebombCorrectionPIDConfig = divebombCorrection.Serialize();
+            bombingLateralCorrectionPIDConfig = bombingLateralCorrection.Serialize();
         }
 
         protected override void OnDestroy()
         {
             GameEvents.onPartActionUIShown.Remove(PAWFirstOpened);
             GameEvents.onVesselPartCountChanged.Remove(UpdateTerrainAlertDetectionRadius);
+            GameEvents.onAboutToSaveShip.Remove(OnAboutToSaveShip);
             if (autoTune)
             {
                 if (pidAutoTuning is not null) // If we were auto-tuning, revert to the best values and store them.
@@ -1933,6 +2016,7 @@ namespace BDArmory.Control
 
         public override bool ActivatePilot()
         {
+            // Note: this gets called whenever part counts change (in flight) due to ActiveController.UpdateModules.
             if (!base.ActivatePilot()) return false;
             originalMaxSpeed = maxSpeed;
             belowMinAltitude = vessel.LandedOrSplashed;
@@ -1946,6 +2030,11 @@ namespace BDArmory.Control
 
             bodyGravity = (float)PhysicsGlobals.GravitationalAcceleration * (float)vessel.orbit.referenceBody.GeeASL; // Set gravity for calculations;
             return true;
+        }
+        public override void DeactivatePilot()
+        {
+            base.DeactivatePilot();
+            DivebombStarted = false;
         }
 
         void Update()
@@ -1987,7 +2076,7 @@ namespace BDArmory.Control
                 if (lastExtendTargetPosition != null) lastExtendTargetPosition -= BDKrakensbane.FloatingOriginOffsetNonKrakensbane;
             }
             var weaponManager = WeaponManager;
-            if (weaponManager && weaponManager.guardMode && weaponManager.staleTarget)
+            if (weaponManager && weaponManager.guardMode && weaponManager.currentTarget && weaponManager.TargetDetection.ContainsKey(weaponManager.currentTarget.Vessel) && weaponManager.TargetDetection[weaponManager.currentTarget.Vessel])
             {
                 targetStalenessTimer += Time.fixedDeltaTime;
                 if (targetStalenessTimer >= 1) //add some error to the predicted position every second
@@ -2113,13 +2202,15 @@ namespace BDArmory.Control
             {
                 belowMinAltitude = false;
             }
+            DivebombStarted &= isBombing && currentStatusMode == StatusMode.Engaging; // Clear the divebombStarted flag if we're no longer actively bombing.
 
-            if (BDArmorySettings.DEBUG_AI)
+            if (lastStatusMode != currentStatusMode)
             {
-                if (lastStatusMode != currentStatusMode)
+                if (BDArmorySettings.DEBUG_AI)
                 {
                     Debug.Log("[BDArmory.BDModulePilotAI]: Status of " + vessel.vesselName + " changed from " + lastStatusMode + " to " + currentStatus);
                 }
+                bombingLateralCorrection.Reset(0); // Make sure the lateral bomb correction is reset.
                 lastStatusMode = currentStatusMode;
             }
         }
@@ -2130,82 +2221,11 @@ namespace BDArmory.Control
 
             CheckExtend(ExtendChecks.RequestsOnly);
 
-            // Calculate threat rating from any threats
-            float minimumEvasionTime = minEvasionTime;
-            threatRating = evasionThreshold + 1f; // Don't evade by default
-            wasEvading = evading;
-            evading = false;
             isBombing = false;
-            if (extendAbortTimer < 0) // Extending is in cooldown.
-            {
-                extendAbortTimer += TimeWarp.fixedDeltaTime;
-                if (extendAbortTimer > 0) extendAbortTimer = 0;
-            }
             var weaponManager = WeaponManager;
-            if (weaponManager != null)
-            {
-                bool evadeMissile = weaponManager.incomingMissileTime <= weaponManager.evadeThreshold;
-                if (evadeMissile && evasionMissileKinematic && weaponManager.incomingMissileVessel) // Ignore missiles when they are post-thrust and we are turning back towards target
-                {
-                    MissileBase mb = VesselModuleRegistry.GetMissileBase(weaponManager.incomingMissileVessel);
-                    if (mb != null)
-                        evadeMissile = !(kinematicEvasionState == KinematicEvasionStates.ToTarget && incomingMissileVessel == weaponManager.incomingMissileVessel && mb.MissileState == MissileBase.MissileStates.PostThrust);
-                }
-                else
-                    kinematicEvasionState = KinematicEvasionStates.None; // Reset missile kinematic evasion state
-
-                if (evadeMissile)
-                {
-                    threatRating = -1f; // Allow entering evasion code if we're under missile fire
-                    minimumEvasionTime = 0f; //  Trying to evade missile threats when they don't exist will result in NREs
-                    incomingMissileVessel = weaponManager.incomingMissileVessel;
-                }
-                else if (weaponManager.underFire && !ramming) // If we're ramming, ignore gunfire.
-                {
-                    if (weaponManager.incomingMissTime >= evasionTimeThreshold && weaponManager.incomingThreatDistanceSqr >= evasionMinRangeThreshold * evasionMinRangeThreshold) // If we haven't been under fire long enough or they're too close, ignore gunfire
-                    {
-                        threatRating = weaponManager.incomingMissDistance;
-                    }
-                }
-            }
-
-            if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"Threat Rating: {threatRating:G3}");
-
             Vector3 vesselTransformPosition = vesselTransform.position;
 
-            // If we're currently evading or a threat is significant.
-            if ((evasiveTimer < minimumEvasionTime && evasiveTimer != 0) || threatRating < evasionThreshold)
-            {
-                if (evasiveTimer < minimumEvasionTime)
-                {
-                    threatRelativePosition = vessel.Velocity().normalized + vesselTransform.right;
-
-                    if (weaponManager)
-                    {
-                        if (weaponManager.incomingMissileVessel)//switch to weaponManager.missileisIncoming?
-                        {
-                            threatRelativePosition = weaponManager.incomingThreatPosition - vesselTransformPosition;
-                            if (extending)
-                                StopExtending("missile threat"); // Don't keep trying to extend if under fire from missiles
-                        }
-
-                        if (weaponManager.underFire)
-                        {
-                            threatRelativePosition = weaponManager.incomingThreatPosition - vesselTransformPosition;
-                        }
-                    }
-                }
-                Evasive(s);
-                evasiveTimer += Time.fixedDeltaTime;
-                turningTimer = 0;
-
-                if (evasiveTimer >= minimumEvasionTime)
-                {
-                    evasiveTimer = 0;
-                    collisionDetectionTicker = vesselCollisionAvoidanceTickerFreq + 1; //check for collision again after exiting evasion routine
-                }
-                if (evading) return;
-            }
+            if (CheckThreats(s)) return;
             else if (belowMinAltitude && !(gainAltInhibited || BDArmorySettings.SF_REPULSOR)) // If we're below minimum altitude, gain altitude unless we're being inhibited or the space friction repulsor field is enabled.
             {
                 TakeOff(s); // Gain Altitude
@@ -2221,7 +2241,7 @@ namespace BDArmory.Control
             else if (!extending && weaponManager && targetVessel != null && targetVessel.transform != null)
             {
                 // Check if we need to extend.
-                if (!targetVessel.LandedOrSplashed)
+                if (!targetVessel.LandedOrSplashed && !(weaponManager.currentGun == null && weaponManager.selectedWeapon != null && weaponManager.selectedWeapon.GetWeaponClass() == WeaponClasses.Bomb)) // Extend for guns or bombs against airborne targets.
                 {
                     Vector3 targetVesselRelPos = targetVessel.CoM - vesselTransformPosition;
                     if (canExtend && vessel.radarAltitude < defaultAltitude && VectorUtils.Angle(targetVesselRelPos, -upDirection) < 35) // Target is at a steep angle below us and we're below default altitude, extend to get a better angle instead of attacking now.
@@ -2318,7 +2338,7 @@ namespace BDArmory.Control
 
             if (CheckExtend())
             {
-                weaponManager.ForceScan();
+                weaponManager.AdvanceScanTimer(); // Just speed up the next scan, don't force it every frame.
                 FlyExtend(s, lastExtendTargetPosition);
                 return;
             }
@@ -2405,121 +2425,162 @@ namespace BDArmory.Control
         }
         void FlyToTargetVessel(FlightCtrlState s, Vessel v)
         {
-            Vector3 target = AIUtils.PredictPosition(v, TimeWarp.fixedDeltaTime);//v.CoM;
+            Vector3 target = AIUtils.PredictPosition(v, TimeWarp.fixedDeltaTime);
             MissileBase missile = null;
             Vector3 vesselPos = vesselTransform.position;
             Vector3 targetVesselPos = v.transform.position;
             Vector3 vectorToTarget = targetVesselPos - vesselPos;
-            Vector3 vesselUp = vesselTransform.up; // NOTE: NOT THE SAME AS upDirection!
+            Vector3 vesselUp = vesselTransform.up;
             float distanceToTarget = vectorToTarget.magnitude;
             float planarDistanceToTarget = vectorToTarget.ProjectOnPlanePreNormalized(upDirection).magnitude;
             float angleToTarget = VectorUtils.Angle(target - vesselPos, vesselUp);
             float strafingDistance = -1f;
             float relativeVelocity = (float)(vessel.srf_velocity - v.srf_velocity).magnitude;
+            float divebombSpeed = strafingSpeed;
 
             var weaponManager = WeaponManager;
-            if (weaponManager)
-            {
-                if (!weaponManager.staleTarget) staleTargetVelocity = Vector3.zero; //if actively tracking target, reset last known velocity vector
+            if (weaponManager && weaponManager.currentTarget != null && weaponManager.currentTarget.Vessel == v)
+            { // If the WM's current target isn't v, then most of the rest of this doesn't make any sense.                
+                if (weaponManager.TargetDetection.ContainsKey(v) && !weaponManager.TargetDetection[v]) staleTargetVelocity = Vector3.zero; //if actively tracking target, reset last known velocity vector
                 missile = weaponManager.CurrentMissile;
                 if (missile != null)
                 {
-                    if (missile.GetWeaponClass() == WeaponClasses.Missile)
+                    switch (missile.GetWeaponClass())
                     {
-                        if (distanceToTarget > 5500f) //why 5.5km?
-                        {
-                            finalMaxSteer = GetSteerLimiterForSpeedAndPower();
-                        }
-
-                        if (missile.TargetingMode == MissileBase.TargetingModes.Heat && (!weaponManager.heatTarget.exists || (!missile.uncagedLock && missile.GuidanceMode != MissileBase.GuidanceModes.SLW)))
-                        {
-                            if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"Attempting heat lock");
-                            target += v.srf_velocity.normalized * 10; //TODO this should be based on heater boresight?
-                        }
-                        else
-                        {
-                            target = MissileGuidance.GetAirToAirFireSolution(missile, v);
-                        }
-                        //Vector3 leadOffset = (missile.MissileReferenceTransform.position + (missile.MissileReferenceTransform.forward * distanceToTarget)) - (vesselTransform.position + (vesselTransform.up * distanceToTarget));
-                        //target -= leadOffset; //correctly account for missiles mounted at an angle (important if heater to keep them pointed at heatsource and/or keep target within boresight)
-                        if (!missile.isMMG) target = Quaternion.FromToRotation(missile.MissileReferenceTransform.forward, vesselUp) * (target - vesselPos) + vesselPos;
-                        angleToTarget = VectorUtils.Angle(vesselUp, target - vesselPos);
-                        if (angleToTarget < 20f)
-                        {
-                            steerMode = SteerModes.Aiming;
-                        }
-                    }
-                    else //bombing
-                    {
-                        target = GetSurfacePosition(target); //set submerged targets to surface for future bombingAlt vectoring
-                        finalBombingAlt = (weaponManager.currentTarget != null && weaponManager.currentTarget.Vessel != null) && weaponManager.currentTarget.Vessel.LandedOrSplashed ? (missile.GetWeaponClass() == WeaponClasses.SLW ? 200 : //drop to the deck for torpedo run // sources suggest torp drop height varies (based on torp) from ~15m to ~260m. 200 seems a decent mid ground.
-                            bombingAltitude) : //else commence level bombing
-                            (float)v.altitude + (divebombing ? bombingAltitude : missile.GetBlastRadius() * 2); //else target flying; get close for bombing airships to try and ensure hits
-                        if (distanceToTarget > Mathf.Max(4500f, extendDistanceAirToGround + ((float)vessel.horizontalSrfSpeed * BDAMath.Sqrt(2 * finalBombingAlt / bodyGravity)) + finalBombingAlt)) //lead based on estimate of fall time at desired alt, regardless if we're there yet
-                        {
-                            finalMaxSteer = GetSteerLimiterForSpeedAndPower();
-                            //target = target + (finalBombingAlt * upDirection); //aim for target alt while still out of range
-                            if (missile.GetWeaponClass() != WeaponClasses.SLW) //semi-aggressively get to desired bombing alt before we get into range
+                        case WeaponClasses.Missile:
                             {
-                                //if (Mathf.Abs((float)vessel.altitude - finalBombingAlt) > 100) target = transform.position + (target - transform.position).normalized * 2000; //get to bombing alt if not yet there.
-                                //target += (finalBombingAlt - (float)FlightGlobals.getAltitudeAtPos(target)) * upDirection;
-
-                                var (distance, direction) = (vesselPos - target).ProjectOnPlanePreNormalized(upDirection).MagNorm();
-                                target += 0.5f * distance * direction + finalBombingAlt * upDirection; // Aim for the bombing altitude at half-way to the target
-                            }
-                            else
-                                target += finalBombingAlt * upDirection; //leisurely aim for target alt while still out of range, AI might be above coastline so don't go low early
-                        }
-                        else
-                        {
-                            if (missile.GetWeaponClass() == WeaponClasses.SLW)
-                            {
-                                if (distanceToTarget < missile.engageRangeMax + relativeVelocity) // Distance until starting to strafe plus 1s for changing speed.
+                                if (distanceToTarget > 5500f) //why 5.5km?
                                 {
-                                    if (weaponManager.firedMissiles < weaponManager.maxMissilesOnTarget)
-                                        strafingDistance = Mathf.Max(0f, distanceToTarget - missile.engageRangeMax); //slow to strafing speed so torps survive hitting the water
+                                    finalMaxSteer = GetSteerLimiterForSpeedAndPower();
                                 }
-                            }
-                            if (weaponManager.firedMissiles >= weaponManager.maxMissilesOnTarget) finalBombingAlt = bombingAltitude; //have craft break off as soon as torps away so AI doesn't continue to fly towards enemy guns
-                            if (!divebombing || missile.GetWeaponClass() == WeaponClasses.SLW) //don't divebomb w/ torpedoes
-                            {
-                                steerMode = SteerModes.Manoeuvering; //steer to aim bombs(not guns). Manoeuvering is a lot more stable.
-                                if (angleToTarget < 45f)
+
+                                if (missile.TargetingMode == MissileBase.TargetingModes.Heat && (!weaponManager.heatTarget.exists || (!missile.uncagedLock && missile.GuidanceMode != MissileBase.GuidanceModes.SLW)))
                                 {
-                                    if (missile.GetWeaponClass() == WeaponClasses.SLW)
+                                    if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"Attempting heat lock");
+                                    target += v.srf_velocity.normalized * 10; //TODO this should be based on heater boresight?
+                                }
+                                else
+                                {
+                                    target = MissileGuidance.GetAirToAirFireSolution(missile, v);
+                                }
+                                //Vector3 leadOffset = (missile.MissileReferenceTransform.position + (missile.MissileReferenceTransform.forward * distanceToTarget)) - (vesselTransform.position + (vesselTransform.up * distanceToTarget));
+                                //target -= leadOffset; //correctly account for missiles mounted at an angle (important if heater to keep them pointed at heatsource and/or keep target within boresight)
+                                if (!missile.isMMG) target = Quaternion.FromToRotation(missile.MissileReferenceTransform.forward, vesselUp) * (target - vesselPos) + vesselPos;
+                                angleToTarget = VectorUtils.Angle(vesselUp, target - vesselPos);
+                                if (angleToTarget < 20f)
+                                {
+                                    steerMode = SteerModes.Aiming;
+                                }
+                                break;
+                            }
+                        case WeaponClasses.SLW:
+                            {
+                                // FIXME I'm not sure how much of this is sensible. It's just the SLW stuff extracted from the bomb dropping section.
+                                finalBombingAltitude = 200f; //drop to the deck for torpedo run // sources suggest torp drop height varies (based on torp) from ~15m to ~260m. 200 seems a decent mid ground.
+                                // target = GetSurfacePosition(target); //set submerged targets to surface for future bombingAlt vectoring
+                                if (v.altitude < 0) target -= (float)v.altitude * upDirection; // Submerged targets are targeted at the surface. Note: GetSurfacePosition ignores buildings and other structures.
+                                if (distanceToTarget > Mathf.Max(4500f, extendDistanceBombing + ((float)vessel.horizontalSrfSpeed * BDAMath.Sqrt(2 * finalBombingAltitude / bodyGravity)))) //lead based on estimate of fall time at desired alt, regardless if we're there yet
+                                {
+                                    finalMaxSteer = GetSteerLimiterForSpeedAndPower();
+                                    target += finalBombingAltitude * upDirection; //leisurely aim for target alt while still out of range, AI might be above coastline so don't go low early
+                                }
+                                else
+                                {
+                                    if (weaponManager.firedMissiles >= weaponManager.maxMissilesOnTarget) finalBombingAltitude = bombingAltitude; //have craft break off as soon as torps away so AI doesn't continue to fly towards enemy guns
+                                    if (distanceToTarget < missile.engageRangeMax + relativeVelocity) // Distance until starting to strafe plus 1s for changing speed.
                                     {
-                                        target = MissileGuidance.GetAirToAirFireSolution(missile, v);
-                                        //if (Mathf.Abs((float)vessel.altitude - finalBombingAlt) > 40) target = transform.position + (target - transform.position).normalized * 400; //dive to the deck to get to torpbombing alt
-                                        //target += (finalBombingAlt - (float)FlightGlobals.getAltitudeAtPos(target)) * upDirection;
+                                        if (weaponManager.firedMissiles < weaponManager.maxMissilesOnTarget)
+                                            strafingDistance = Mathf.Max(0f, distanceToTarget - missile.engageRangeMax); //slow to strafing speed so torps survive hitting the water
+                                    }
+                                    target = MissileGuidance.GetAirToAirFireSolution(missile, v);
+                                    if (angleToTarget < 45f)
+                                    {
+                                        //get to target alt semi-aggressively. 0.75 is a bit too leisurely for torp bombing, but 0.85 seems to do reasonably well.
+                                        target += 0.85f * (vessel.CoM - target).ProjectOnPlanePreNormalized(upDirection) + finalBombingAltitude * upDirection;
                                     }
                                     else
                                     {
-                                        target = AIUtils.PredictPosition(v, weaponManager.bombAirTime); //make AI properly lead bombs vs moving targets, also why AI didn't like dropping them before. Should be at altitude, so use correct timing
-                                        //Look at averaged velocity of target? SrfAI weave behavior throws off bombing targting, due to 10+ sec drop time (ofc, this is true to life - point me to one instance of level bombing with UGBs vs moving targets being accurate)
-                                        //could just accept that UGBs need low bombingAlts/divebombing and higher bombing should be with JDAMs
+                                        target += finalBombingAltitude * upDirection;
                                     }
-                                    var (distance, direction) = (vessel.CoM - target).ProjectOnPlanePreNormalized(upDirection).MagNorm();
-                                    target += (missile.GetWeaponClass() == WeaponClasses.SLW ? 0.85f : 0.5f) * distance * direction + finalBombingAlt * upDirection; //get to target alt semi-aggressively. 0.75 is a bit too leisurely for torp bombing, but 0.85 seems to do reasonably well.
                                 }
-                                else //probably overshot the target at this point
-                                {
-                                    if (missile.GetWeaponClass() == WeaponClasses.SLW)
-                                    {
-                                        target = MissileGuidance.GetAirToAirFireSolution(missile, v);
-                                    }
-                                    target += finalBombingAlt * upDirection;
-                                }
+                                break;
                             }
-                            else
+                        case WeaponClasses.Bomb:
                             {
-                                target = AIUtils.PredictPosition(v, weaponManager.bombAirTime); //actively diving towards target, use real-Time drop time vs estimate for static alt
-                                if (distanceToTarget < defaultAltitude * 2) finalBombingAlt = (v.LandedOrSplashed ? minAltitude : (float)v.altitude + missile.GetBlastRadius() * 2); //dive towards target. Distance trigger in MissileFire may need some tweaking; currently must be under this + 500 to drop bombs
-                                if (weaponManager.firedMissiles >= weaponManager.maxMissilesOnTarget) finalBombingAlt = bombingAltitude; //have craft break off as soon as bombs away so AI doesn't continue to fly towards enemy guns/ground
-                                target += finalBombingAlt * upDirection;
+                                float bombingAltOverTarget = v.LandedOrSplashed || divebombing ? bombingAltitude : 2f * missile.GetBlastRadius(); // get close for level bombing airships to try and ensure hits
+                                (float dropTime, bombingTargetPrediction) = PredictBombingTarget(v);
+                                if (planarDistanceToTarget > Mathf.Max(4500f, extendDistanceBombing + (float)vessel.horizontalSrfSpeed * dropTime))
+                                {
+                                    finalMaxSteer = GetSteerLimiterForSpeedAndPower();
+                                    if (v.altitude < 0) target -= (float)v.altitude * upDirection; // Submerged targets are targeted at the surface.
+                                    target += 0.5f * (vesselPos - target).ProjectOnPlanePreNormalized(upDirection) + bombingAltOverTarget * upDirection; // Aim for the bombing altitude at half-way to the target
+                                }
+                                else
+                                {
+                                    target = bombingTargetPrediction;
+                                    if (v.altitude < 0) target -= (float)v.altitude * upDirection; // Submerged targets are targeted at the surface.
+                                    if (divebombing)
+                                    {
+                                        Vector3 vectorToDiveTarget = target - vesselPos;
+                                        float distanceToDiveTarget = vectorToDiveTarget.magnitude;
+                                        float angleToDiveTarget = Mathf.Asin(-Vector3.Dot(vectorToDiveTarget, upDirection) / distanceToDiveTarget) * Mathf.Rad2Deg;
+                                        DivebombStarted &= angleToDiveTarget > 0.5f * divebombingAngle; // Abort if the dive shallows out too much.
+
+                                        if (DivebombStarted |= angleToDiveTarget > Mathf.Clamp(1f - 0.0005f * (float)(vessel.srfSpeed - v.srfSpeed), 0.9f, 1f) * divebombingAngle) // Start the dive a bit before the critical angle to allow the craft time to turn.
+                                        {
+                                            bombingAltOverTarget = minAltitude; // Aim almost directly at the target (we'll correct for the bomb aimer below).
+                                        }
+                                        target -= missile.MissileReferenceTransform.position - vessel.ReferenceTransform.position; // Account for bomb placement on vessel.
+                                        target += bombingAltOverTarget * upDirection;
+                                        if (DivebombStarted)
+                                        {
+                                            // Adjust target based on the bomb aimer's overshoot as the dive progresses, fully correcting by halfway through the dive.
+                                            float targetAltitude = Mathf.Max(0, (float)v.altitude);
+                                            DivebombProgress = Mathf.Clamp01(1f - ((float)vessel.altitude - targetAltitude) / bombingAltitude);
+                                            divebombCorrection.Update(Mathf.Lerp(0, weaponManager.bombAimerOvershoot, 4f * DivebombProgress * DivebombProgress));
+                                            target += divebombCorrection.Value * (bombingTargetPrediction - vessel.CoM).ProjectOnPlanePreNormalized(vessel.up).normalized;
+                                            bombingLateralCorrection.Update(Mathf.Lerp(0, weaponManager.bombAimerLateralError, 4f * DivebombProgress * DivebombProgress));
+                                            target += bombingLateralCorrection.Value * weaponManager.bombAimerLateralDirection;
+                                            // Adjust speed to try to maintain a good angle to the target.
+                                            divebombSpeed = Mathf.Clamp(strafingSpeed + (float)v.horizontalSrfSpeed + 0.5f * Vector3.Dot(v.Velocity() - vessel.Velocity(), vessel.srf_vel_direction), strafingSpeed, maxSpeed);
+                                        }
+                                        else if (angleToTarget < 90f)
+                                        {
+                                            target += 0.5f * (vessel.CoM - target).ProjectOnPlanePreNormalized(upDirection); // Aim to get the the target alt semi-agressively when approaching prior to the dive.
+                                        }
+                                        if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI)
+                                        {
+                                            if (DivebombStarted)
+                                                debugString.AppendLine($"Divebombing: {DivebombProgress * 100:0.0}%, {divebombSpeed:0}m/s @ {angleToDiveTarget:0.0}°, drop time: {dropTime:0.00}s, overshoot: {weaponManager.bombAimerOvershoot:0}m ⇒ {divebombCorrection.Value:0}m{(divebombCorrection.debug ? $"\n- Overshoot: {divebombCorrection.DebugString}" : "")}");
+                                            else
+                                                debugString.AppendLine($"Approaching divebomb, angle: {angleToDiveTarget:0.0}°, drop time: {dropTime:0.00}s");
+                                        }
+                                    }
+                                    else // level bombing
+                                    {
+                                        target -= missile.MissileReferenceTransform.position - vessel.ReferenceTransform.position; // Account for bomb placement on vessel.
+                                        target += bombingAltOverTarget * upDirection;
+                                        var targetAlignment = Mathf.Clamp01((target - vessel.CoM).DotNormalized(vessel.Velocity()));
+                                        bombingLateralCorrection.Update(weaponManager.bombAimerLateralError * targetAlignment * targetAlignment);
+                                        target += bombingLateralCorrection.Value * weaponManager.bombAimerLateralDirection;
+                                        if (angleToTarget < 90f)
+                                        {
+                                            target += 0.5f * (vessel.CoM - target).ProjectOnPlanePreNormalized(upDirection); // Aim to get the the target alt semi-agressively when approaching.
+                                        }
+                                    }
+                                    steerMode = SteerModes.Manoeuvering;
+                                    isBombing = true;
+                                }
+                                target = vesselPos + GetLimitedClimbDirectionForSpeed(target - vesselPos); // Limit climb rate to avoid stalling.
+                                finalBombingAltitude = Mathf.Max(0, (float)v.altitude) + bombingAltOverTarget;
+                                DivebombReleaseMaxAltitude = finalBombingAltitude + terrainAlertThreatRange;
+                                DivebombReleaseMinSafeAltitude = Mathf.Max(0, (float)v.altitude) + terrainAlertThreshold;
+                                if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"Bombing altitude: {DivebombReleaseMinSafeAltitude:0}—{DivebombReleaseMaxAltitude:0}m vs {v.altitude:0}m, lateral error: {weaponManager.bombAimerLateralError:0}m ⇒ {bombingLateralCorrection.Value:0}m{(bombingLateralCorrection.debug && !string.IsNullOrEmpty(bombingLateralCorrection.DebugString) ? $"\n- Lateral: {bombingLateralCorrection.DebugString}" : "")}");
+                                break;
                             }
-                        }
-                        debugString.AppendLine($"bombingAlt: {finalBombingAlt}");
-                        isBombing = true;
+                        default:
+                            Debug.LogError($"[BDArmory.BDModulePilot]: Invalid weapon class for attacking target!");
+                            break;
                     }
                 }
                 else if (weaponManager.currentGun)
@@ -2545,7 +2606,7 @@ namespace BDArmory.Control
                             target = Quaternion.FromToRotation(weaponDirection, vesselUp) * (target - vesselPos) + vesselPos; // correctly account for angular offset guns/schrage Musik
                             var weaponOffset = vesselPos - weaponPosition;
 
-                            debugString.AppendLine($"WeaponOffset ({v.vesselName}): {weaponOffset.x}x m; {weaponOffset.y}y m; {weaponOffset.z}z m");
+                            // if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"WeaponOffset ({v.vesselName}): {weaponOffset.x}x m; {weaponOffset.y}y m; {weaponOffset.z}z m");
                             target += weaponOffset; //account for weapons with translational offset from longitudinal axis
                         }
 
@@ -2607,10 +2668,11 @@ namespace BDArmory.Control
                 {
                     finalMaxSteer = GetSteerLimiterForSpeedAndPower();
                 }
-                if (weaponManager.staleTarget) //lost track of target, but know it's in general area, simulate location estimate precision decay over time
+                if (weaponManager.TargetDetection.ContainsKey(v) && weaponManager.TargetDetection[v]) //lost track of target, but know it's in general area, simulate location estimate precision decay over time
                 {
                     if (staleTargetVelocity == Vector3.zero) staleTargetVelocity = v.Velocity(); //if lost target, follow last known velocity vector
-                    target += staleTargetPosition + staleTargetVelocity * weaponManager.detectedTargetTimeout;
+                    if (weaponManager.detectedTargetTimeout.TryGetValue(v, out float timeout))
+                        target += staleTargetPosition + staleTargetVelocity * timeout;
                 }
             }
 
@@ -2634,6 +2696,13 @@ namespace BDArmory.Control
                 else
                 {
                     finalMaxSpeed = strafingSpeed + (float)v.srfSpeed;
+                }
+            }
+            else if (steerMode == SteerModes.Manoeuvering) // Bombing.
+            {
+                if (DivebombStarted)
+                { // Slow down as we progress through the dive to give us more time to get on target.
+                    finalMaxSpeed = Mathf.Lerp(maxSpeed, divebombSpeed, 4f * DivebombProgress);
                 }
             }
             finalMaxSpeed = Mathf.Clamp(finalMaxSpeed, minSpeed, maxSpeed);
@@ -2679,11 +2748,28 @@ namespace BDArmory.Control
             }
             else
             {
-                debugString.AppendLine($"AngleToTarget ({v.vesselName}): {angleToTarget}° Dot: {Vector3.Dot((target - vesselPos).normalized, vesselUp):F6}");
+                if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"AngleToTarget ({v.vesselName}): {angleToTarget:0.00}° Dot: {Vector3.Dot((target - vesselPos).normalized, vesselUp):F6}");
                 useVelRollTarget = true;
                 FlyToPosition(s, target);
                 return;
             }
+        }
+
+        (float, Vector3) PredictBombingTarget(Vessel v)
+        {
+            var weaponManager = WeaponManager;
+            if (!weaponManager) return (0, v.CoM);
+            float dropTime = weaponManager.bombAirTime; // Only valid for level-bombing ground targets.
+            if (!v.LandedOrSplashed || divebombing)
+            {
+                // s = u*t + 1/2*a*t^2 => bodyGravity/2*t^2 - vel*t + dist = 0
+                float dist = (float)(v.altitude - vessel.altitude);
+                float vel = (divebombing ? -Mathf.Max(strafingSpeed, 0.7f * (float)vessel.srfSpeed) * Mathf.Sin(Mathf.Deg2Rad * divebombingAngle) : (float)vessel.verticalSpeed) - (float)v.verticalSpeed; // Use an estimate of the vertical dive speed for divebombing.
+                float det = vel * vel - 2 * bodyGravity * dist;
+                dropTime = det <= 0 ? 0 : (vel + BDAMath.Sqrt(det)) / bodyGravity; // Fall time for bomb to reach same altitude as target (and falling downwards).
+                if (DivebombStarted) dropTime = Mathf.Lerp(dropTime, weaponManager.bombAirTime, Mathf.Clamp01(2f * DivebombProgress)); // Switch over to the WM's more accurate estimate as we progress through the dive.
+            }
+            return (dropTime, v.PredictPosition(dropTime, v.LandedOrSplashed ? AIUtils.UseAccel.None : AIUtils.UseAccel.Immediate)); // Ignore acceleration of ground targets due to noise and weave distractions.
         }
 
         void RegainEnergy(FlightCtrlState s, Vector3 direction, float throttleOverride = -1f)
@@ -2735,7 +2821,14 @@ namespace BDArmory.Control
             return Mathf.Clamp01(limiter);
         }
 
-        void FlyToPosition(FlightCtrlState s, Vector3 targetPosition, bool overrideThrottle = false)
+        /// <summary>
+        /// Fly in the direction of the specified position.
+        /// </summary>
+        /// <param name="s">The flight state.</param>
+        /// <param name="targetPosition">The position to fly to.</param>
+        /// <param name="overrideThrottle"></param>
+        /// <param name="allowCorrections">Allow situational corrections to targetPosition.</param>
+        void FlyToPosition(FlightCtrlState s, Vector3 targetPosition, bool overrideThrottle = false, bool allowCorrections = true)
         {
             var weaponManager = WeaponManager;
             Vector3 vesselPos = vesselTransform.position;
@@ -2760,15 +2853,10 @@ namespace BDArmory.Control
                 steerMode = SteerModes.Aiming; // Pretend to aim when on target.
             }
 
-            if (!belowMinAltitude && command != PilotCommands.Follow) // Includes avoidingTerrain
+            if (allowCorrections && !belowMinAltitude && command != PilotCommands.Follow) // Includes avoidingTerrain
             {
-                if (weaponManager && Time.time - weaponManager.timeBombReleased < 1.5f)
-                {
-                    targetPosition = vesselPos + vessel.Velocity();
-                }
-
                 targetPosition = LongRangeAltitudeCorrection(targetPosition); //have this only trigger in atmo?
-                targetPosition = FlightPosition(targetPosition, isBombing ? Mathf.Min(finalBombingAlt, minAltitude) : minAltitude);
+                targetPosition = FlightPosition(targetPosition, isBombing ? Mathf.Min(finalBombingAltitude, minAltitude) : minAltitude);
                 targetDirection = (targetPosition - vesselPos).normalized;
                 targetPosition = vesselPos + 100 * targetDirection;
             }
@@ -2784,11 +2872,17 @@ namespace BDArmory.Control
             Vector3 localAngVel = vessel.angularVelocity;
             //test
             Vector3 currTargetDir = targetDirection;
-            if (evasionNonlinearity > 0 && (IsExtending || IsEvading || // If we're extending or evading, add a deviation to the fly-to direction to make us harder to hit.
-                weaponManager && (((steerMode == SteerModes.NormalFlight || steerMode == SteerModes.Aiming && weaponManager.CurrentMissile != null) || IsRunningWaypoints) && weaponManager.guardMode && // Also, if we know enemies are near, but they're beyond gun or visual range and we're not aiming a gun, or we're running a WP course and standard evasion isn't ideal
+            if (allowCorrections && evasionNonlinearity > 0 && (IsExtending || IsEvading || // If we're extending or evading, add a deviation to the fly-to direction to make us harder to hit.
+                weaponManager && ((
+                        steerMode == SteerModes.NormalFlight
+                        || steerMode == SteerModes.Aiming && weaponManager.CurrentMissile != null && !isBombing
+                        || IsRunningWaypoints
+                    ) &&
+                    command != PilotCommands.WingAttack && // Not while we're still far away while flying as a wing.
+                    weaponManager.guardMode && // Also, if we know enemies are near, but they're beyond gun or visual range and we're not aiming a gun, or we're running a WP course and standard evasion isn't ideal
                     BDATargetManager.TargetList(weaponManager.Team).Where(target =>
                         !target.isMissile &&
-                        weaponManager.CanSeeTarget(target, true, true)
+                        weaponManager.CanSeeTarget(target, true, true) >= MissileFire.TargetVisibility.RecentlyVisible
                     ).AllAndNotEmpty(target =>
                         (target.Vessel.CoM - vesselPos).sqrMagnitude > weaponManager.maxVisualGunRangeSqr
                     ))))
@@ -2798,7 +2892,7 @@ namespace BDArmory.Control
 #if DEBUG
                 debugSquigglySquidDirection = squigglySquidDirection;
 #endif
-                if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"Squiggly Squid: {VectorUtils.Angle(targetDirection, Vector3.RotateTowards(targetDirection, squigglySquidDirection, evasionNonlinearity * Mathf.Deg2Rad, 0f))}° at {(squigglySquidTime % 360f).ToString("G3")}°");
+                if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"Squiggly Squid: {VectorUtils.Angle(targetDirection, Vector3.RotateTowards(targetDirection, squigglySquidDirection, evasionNonlinearity * Mathf.Deg2Rad, 0f)):G3}° at {squigglySquidTime % 360f:G3}°");
                 targetDirection = Vector3.RotateTowards(targetDirection, squigglySquidDirection, evasionNonlinearity * Mathf.Deg2Rad, 0f);
             }
             Vector3 targetAngVel = Vector3.Cross(prevTargetDir, targetDirection) / Time.fixedDeltaTime;
@@ -2815,7 +2909,7 @@ namespace BDArmory.Control
             // if (vessel.atmDensity > 0.05f) finalSpeed = Mathf.Min(speedController.targetSpeed, Mathf.Clamp(maxSpeed - (speedReductionFactor * velAngleToTarget), idleSpeed, maxSpeed));
             if (!vessel.InNearVacuum()) finalSpeed = Mathf.Min(speedController.targetSpeed, Mathf.Clamp(maxSpeed - speedReductionFactor * (angleToTarget - AoA), idleSpeed, maxSpeed));
             else finalSpeed = Mathf.Min(speedController.targetSpeed, maxSpeed);
-            if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"Final Target Speed: {finalSpeed}");
+            if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"Final Target Speed: {finalSpeed:0}m/s");
 
             if (!overrideThrottle)
             {
@@ -2875,7 +2969,16 @@ namespace BDArmory.Control
             {
                 rollUp += (1 - finalMaxSteer) * 10f;
             }
-            rollTarget = targetPosition + (rollUp * upDirection) - vesselPos;
+            rollTarget = targetPosition - vesselPos + rollUp * upDirection;
+            if (DivebombStarted)
+            {
+                var factor = VectorUtils.Angle(vessel.srf_vel_direction, targetPosition - vesselPos) / 90f; // Prevent rolling when far off-target.
+                if (factor > 0)
+                {
+                    // Try hard not to roll while dive-bombing initially, just dive with pitch down (yaw should already be mostly aligned).
+                    rollTarget = Vector3.RotateTowards(rollTarget, upDirection, factor * VectorUtils.Angle(rollTarget, upDirection) * Mathf.Deg2Rad, 0);
+                }
+            }
 
             //test
             if (steerMode == SteerModes.Aiming && !belowMinAltitude && !invertRollTarget)
@@ -2935,6 +3038,7 @@ namespace BDArmory.Control
                 }
             }
 
+            // rollTarget overrides
             if (ramming)
             {
                 rollTarget = (targetPosition - vesselPos + rollUp * Mathf.Clamp((targetPosition - vesselPos).magnitude / 500f, 0f, 1f) * upDirection).ProjectOnPlanePreNormalized(vesselUp);
@@ -2958,7 +3062,7 @@ namespace BDArmory.Control
             if (requiresLowAltitudeRollTargetCorrection) // Low altitude downwards loop prevention to avoid triggering terrain avoidance.
             {
                 // Set the roll target to be horizontal.
-                rollTarget = rollTarget.ProjectOnPlanePreNormalized(upDirection).normalized * 100;
+                rollTarget = 100 * rollTarget.ProjectOnPlanePreNormalized(upDirection).normalized;
             }
 
             // Limit Bank Angle, this should probably be re-worked using quaternions or something like that, SignedAngle doesn't work well for angles > 90
@@ -3077,9 +3181,13 @@ namespace BDArmory.Control
             {
                 if (extendTarget != null) // Update the last known target position.
                 {
-                    Vector3 extendPos = extendTarget.transform.position;
+                    Vector3 extendPos = extendTarget.CoM;
+                    if (extendingForBombing) // For bombing we want the predicted bombing target position, not the vessel's CoM.
+                    {
+                        extendPos = bombingTargetPrediction = PredictBombingTarget(extendTarget).Item2;
+                    }
                     lastExtendTargetPosition = extendPos;
-                    if (extendForMissile != null) // If extending to fire a missile, update the extend distance for the dynamic launch range.
+                    if (!extendingForBombing && extendForMissile != null) // If extending to fire a missile, update the extend distance for the dynamic launch range.
                     {
                         float boresightFactor = (vessel.LandedOrSplashed || extendTarget.LandedOrSplashed || extendForMissile.uncagedLock) ? 0.75f : 0.35f;
                         float minOffBoresight = extendForMissile.maxOffBoresight * boresightFactor;
@@ -3093,7 +3201,7 @@ namespace BDArmory.Control
                             missileAngleToTarget <= minOffBoresight ? -1 : minOffBoresight
                         ).minLaunchRange;
                         extendDistance = Mathf.Max(extendDistanceAirToAir, minDynamicLaunchRange);
-                        extendDesiredMinAltitude = Mathf.Min(finalBombingAlt, minAltitude);
+                        extendDesiredMinRadarAltitude = minAltitude;
                         //(weaponManager.currentTarget != null && weaponManager.currentTarget.Vessel != null && weaponManager.currentTarget.Vessel.LandedOrSplashed) ? (extendForMissile.GetWeaponClass() == WeaponClasses.SLW ? 10 : //drop to the deck for torpedo run
                         //Mathf.Max(defaultAltitude - 500f, minAltitude)) : //else commence level bombing
                         //extendForMissile.GetBlastRadius() * 2; //else target flying; get close for bombing airships to try and ensure hits
@@ -3101,56 +3209,119 @@ namespace BDArmory.Control
                 }
                 return true; // Already extending.
             }
-            if (!wasEvading) evasionNonlinearityDirection = Mathf.Sign(UnityEngine.Random.Range(-1f, 1f)); // This applies to extending too.
 
             // Dropping a bomb.
-            if (extending && (extendingReason == "bombs away!" || extendingReason == "too close to bomb"))
-            //weaponManager.CurrentMissile && weaponManager.CurrentMissile.GetWeaponClass() == WeaponClasses.Bomb) // Run away from the bomb!
+            if (extending && (extendingReason == "bombs away!" || extendingReason == "too close to bomb" || extendingReason == "too low for dive-bombing"))
             {
-                extendDistance = extendRequestMinDistance; //4500; //what, are we running from nukes? blast radius * 1.5 should be sufficient
-                extendDesiredMinAltitude = Mathf.Min(finalBombingAlt, minAltitude);
+                extendDistance = extendRequestMinDistance;
+                if (extendingReason == "bombs away!")
+                    extendDesiredMinRadarAltitude = Mathf.Max((float)vessel.radarAltitude, minAltitude); // Extend horizontally after dropping a bomb.
+                else
+                    extendDesiredMinRadarAltitude = divebombing ? bombingAltitude : finalBombingAltitude;
                 extendingForBombing = true;
+                extendHorizontally = true;
                 extendParametersSet = true;
-                if (BDArmorySettings.DEBUG_AI) Debug.Log($"[BDArmory.BDModulePilotAI]: {Time.time:F3} {vessel.vesselName} is extending due to dropping a bomb!");
+                evasionNonlinearityDirection = Mathf.Sign(UnityEngine.Random.Range(-1f, 1f));
+                if (BDArmorySettings.DEBUG_AI) Debug.Log($"[BDArmory.BDModulePilotAI]: {Time.time:F3} {vessel.vesselName} is extending due to {extendingReason}");
                 return true;
             }
 
-            // Ground targets.
-            if (targetVessel != null && targetVessel.LandedOrSplashed)
+            // Ground targets and bombing.
+            var selectedGun = weaponManager.currentGun;
+            var selectedWeapon = weaponManager.selectedWeapon;
+            if (selectedGun == null && selectedWeapon == null) selectedGun = weaponManager.previousGun;
+            bool bombSelected = selectedGun == null && selectedWeapon != null && selectedWeapon.GetWeaponClass() == WeaponClasses.Bomb;
+            if (targetVessel != null && (
+                targetVessel.LandedOrSplashed // Ground target (guns or bombs)
+                || bombSelected // Bombing an air target.
+            ))
             {
-                var selectedGun = weaponManager.currentGun;
-                if (selectedGun == null && weaponManager.selectedWeapon == null) selectedGun = weaponManager.previousGun;
                 if (selectedGun != null && !selectedGun.engageGround) // Don't extend from ground targets when using a weapon that can't target ground targets.
                 {
                     weaponManager.ForceScan(); // Look for another target instead.
                     return false;
                 }
-                if (selectedGun != null) // If using a gun or no weapon is selected, take the extend multiplier into account.
+                Vector3 vecToTarget = (bombSelected ? bombingTargetPrediction : targetVessel.CoM) - vessel.CoM;
+                Vector3 hVecToTarget = vecToTarget.ProjectOnPlanePreNormalized(vessel.up);
+                float hDistSqr = hVecToTarget.sqrMagnitude;
+                bool shouldExtend;
+                string groundTargetExtendReason = "Surface target"; // Also includes bombing...
+                bool bombingAirTarget = false;
+                float bombingAltOverTarget = bombingAltitude;
+                if (selectedGun != null)
                 {
-                    // extendDistance = Mathf.Clamp(weaponManager.guardRange - 1800, 500, 4000) * extendMult; // General extending distance.
                     extendDistance = extendDistanceAirToGroundGuns;
-                    extendDesiredMinAltitude = minAltitude + 0.5f * extendDistance; // Desired minimum altitude after extending. (30° attack vector plus min alt.)
+                    extendDesiredMinRadarAltitude = minAltitude + 0.5f * extendDistance; // Desired minimum altitude after extending. (30° attack vector plus min alt.)
+                    shouldExtend = hDistSqr < extendDistance * extendDistance && VectorUtils.Angle(vesselTransform.up, targetVessel.CoM - vessel.CoM) > 45; // Not pointing near the target.
                 }
-                else //Bombing
+                else // Bombs/missiles (should this really apply without modification for missiles too?)
                 {
-                    // extendDistance = Mathf.Clamp(weaponManager.guardRange - 1800, 2500, 4000);
-                    // desiredMinAltitude = (float)vessel.radarAltitude + (defaultAltitude - (float)vessel.radarAltitude) * extendMult; // Desired minimum altitude after extending.
-                    //extendDistance = extendDistanceAirToGround + ((float)vessel.horizontalSrfSpeed * BDAMath.Sqrt(2 * finalBombingAlt / bodyGravity)); //account for bomb lead distance
-                    extendDistance = Mathf.Max(extendDistanceAirToGround, strafingSpeed * BDAMath.Sqrt(2 * finalBombingAlt / bodyGravity)); //horizontalSrfSpeed is a non-static value, which means extend dist will increase as vessel accelerates during the extend
-                    extendDesiredMinAltitude = Mathf.Min(finalBombingAlt, minAltitude);
-                    //((weaponManager.CurrentMissile && weaponManager.CurrentMissile.GetWeaponClass() == WeaponClasses.SLW) ? 10 : //drop to the deck for torpedo run
-                    //           defaultAltitude); //else commence level bombing
-                    extendingForBombing = true;
+                    // Note: finalBombingRadarAltitude may not be set or be out-dated at this point as CheckExtend(A2G) is called before FlyToTargetVessel, so we use bombingAltitude instead.
+                    var missile = weaponManager.CurrentMissile;
+                    if (missile == null) // No bomb/missile selected!
+                    {
+                        extendDistance = extendDistanceBombing;
+                        shouldExtend = hDistSqr < extendDistance * extendDistance;
+                    }
+                    else
+                    {
+                        bombingAirTarget = !targetVessel.LandedOrSplashed;
+                        if (!divebombing && bombingAirTarget) bombingAltOverTarget = 2f * missile.GetBlastRadius();
+                        if (divebombing)
+                        {
+                            extendDistance = extendDistanceBombing + bombingAltOverTarget / Mathf.Tan(Mathf.Deg2Rad * Mathf.Min(divebombingAngle, 89f)); // Avoid 1/Inf.
+                            if (hDistSqr < extendDistance * extendDistance && !DivebombStarted)
+                            {
+                                if (Vector3.Dot(vesselTransform.up.ProjectOnPlanePreNormalized(vessel.up), hVecToTarget) < 0) // Pointing away from the target in the horizontal plane.
+                                {
+                                    shouldExtend = true;
+                                    groundTargetExtendReason = $"too close and pointing away from divebomb {(bombingAirTarget ? "airborne" : "surface")} target";
+                                }
+                                else if (vessel.radarAltitude < (targetVessel.LandedOrSplashed ? 0 : targetVessel.radarAltitude) + 0.5f * bombingAltitude) // Too low to start dive.
+                                {
+                                    shouldExtend = true;
+                                    groundTargetExtendReason = $"too close and too low to divebomb {(bombingAirTarget ? "airborne" : "surface")} target";
+                                }
+                                else shouldExtend = false;
+                            }
+                            else shouldExtend = false;
+                        }
+                        else
+                        {
+                            if (targetVessel.LandedOrSplashed) // Level bombing ground target.
+                            {
+                                extendDistance = extendDistanceBombing + Mathf.Max((float)vessel.srfSpeed, idleSpeed) * BDAMath.Sqrt(2f * bombingAltOverTarget / bodyGravity);
+                                shouldExtend = hDistSqr < extendDistance * extendDistance && Vector3.Dot(vesselTransform.up, targetVessel.CoM - vessel.CoM) < 0; // Pointing away from the target. Overshooting extend request is handled in MissileFire.GuardBombRoutine.
+                                groundTargetExtendReason = $"too low to level-bomb surface target";
+                            }
+                            else // Level bombing airborne target.
+                            {
+                                // Assume the current speed is around the actual max speed of the craft and use a drop time corresponding to 2x blast radius.
+                                extendDistance = extendDistanceBombing + Mathf.Max((float)vessel.srfSpeed, idleSpeed) * BDAMath.Sqrt(2f * bombingAltOverTarget / bodyGravity);
+                                shouldExtend = hDistSqr < extendDistance * extendDistance && (
+                                    Vector3.Dot(vesselTransform.up, targetVessel.CoM - vessel.CoM) < 0 // Pointing away from the target. Overshooting extend request is handled in MissileFire.GuardBombRoutine.
+                                    || vessel.altitude < targetVessel.altitude // Target is above us.
+                                );
+                                groundTargetExtendReason = $"too low to level-bomb airborne target";
+                            }
+                        }
+                    }
+                    if (shouldExtend)
+                    {
+                        extendDesiredMinRadarAltitude = bombingAirTarget ? (float)targetVessel.altitude + bombingAltOverTarget : bombingAltitude;
+                        extendHorizontally = true;
+                        extendingForBombing = true;
+                    }
                 }
-                float srfDist = (GetSurfacePosition(targetVessel.CoM) - GetSurfacePosition(vessel.CoM)).sqrMagnitude;
-                if (srfDist < extendDistance * extendDistance && VectorUtils.Angle(vesselTransform.up, targetVessel.CoM - vessel.CoM) > 45)
+                if (shouldExtend)
                 {
                     extending = true;
-                    extendingReason = "Surface target";
-                    lastExtendTargetPosition = targetVessel.CoM;
+                    extendingReason = groundTargetExtendReason;
+                    lastExtendTargetPosition = extendingForBombing ? bombingTargetPrediction = PredictBombingTarget(targetVessel).Item2 : targetVessel.CoM;
                     extendTarget = targetVessel;
                     extendParametersSet = true;
-                    if (BDArmorySettings.DEBUG_AI) Debug.Log($"[BDArmory.BDModulePilotAI]: {Time.time:F3} {vessel.vesselName} is extending due to a ground target.");
+                    evasionNonlinearityDirection = Mathf.Sign(UnityEngine.Random.Range(-1f, 1f));
+                    if (BDArmorySettings.DEBUG_AI) Debug.Log($"[BDArmory.BDModulePilotAI]: {Time.time:F3} {vessel.vesselName} is extending due to {groundTargetExtendReason}.");
                     return true;
                 }
             }
@@ -3161,8 +3332,9 @@ namespace BDArmory.Control
             {
                 extendDistance = Mathf.Max(extendDistanceAirToAir, extendRequestMinDistance);
                 extendHorizontally = false;
-                extendDesiredMinAltitude = Mathf.Max((float)vessel.radarAltitude + _extendAngleAirToAir * extendDistance, minAltitude);
+                extendDesiredMinRadarAltitude = Mathf.Max((float)vessel.radarAltitude + _extendAngleAirToAir * extendDistance, minAltitude);
                 extendParametersSet = true;
+                evasionNonlinearityDirection = Mathf.Sign(UnityEngine.Random.Range(-1f, 1f));
                 if (BDArmorySettings.DEBUG_AI) Debug.Log($"[BDArmory.BDModulePilotAI]: {Time.time:F3} {vessel.vesselName} is extending due to an air target ({extendingReason}).");
                 return true;
             }
@@ -3183,7 +3355,7 @@ namespace BDArmory.Control
             if (!extendTarget.LandedOrSplashed) // Airborne target.
             {
                 localExtendDistance = Mathf.Max(extendDistanceAirToAir, extendRequestMinDistance);
-                extendVector = vessel.transform.position - requestedExtendTpos;
+                extendVector = vessel.CoM - requestedExtendTpos;
             }
             else return true; // Ignore non-airborne targets for now. Currently, requests are only made for air-to-air targets and for dropping bombs.
             return extendVector.sqrMagnitude < localExtendDistance * localExtendDistance; // Extend from position is further than the extend distance.
@@ -3191,7 +3363,7 @@ namespace BDArmory.Control
 
         void FlyExtend(FlightCtrlState s, Vector3 tPosition)
         {
-            Vector3 vesselPos = vessel.transform.position;
+            Vector3 vesselPos = vesselTransform.position;
 
             var (currentDistance, currentDirection) = (extendHorizontally ? (vesselPos - tPosition).ProjectOnPlanePreNormalized(upDirection) : vesselPos - tPosition).MagNorm();
             SetStatus($"Extending ({currentDistance:0}m / {extendDistance:0}m)");
@@ -3204,7 +3376,10 @@ namespace BDArmory.Control
                     return;
                 }
             }
-            if (currentDistance < extendDistance) // Extend from position is closer (horizontally) than the extend distance.
+            if (
+                currentDistance < extendDistance // Extend from position is closer (horizontally) than the extend distance.
+                || extendingForBombing && extendForMissile != null // Just dropped a bomb and we need to avoid wing-slapping it.
+            )
             {
                 if (currentDistance > lastExtendDistance + extendMinGainRate * Time.fixedDeltaTime) // Gaining distance fast enough.
                 {
@@ -3225,11 +3400,35 @@ namespace BDArmory.Control
                 }
                 lastExtendDistance = currentDistance;
 
-                Vector3 targetDirection = extendDistance * currentDirection;
-                Vector3 target = vesselPos + targetDirection; // Target extend position horizontally.
-                if (extendingForBombing) isBombing = true;
-                target += upDirection * (Mathf.Min(extendingForBombing ? finalBombingAlt : defaultAltitude, (float)vessel.radarAltitude) - BodyUtils.GetRadarAltitudeAtPos(target)); // Adjust for terrain changes at target extend position.
-                target = FlightPosition(target, extendDesiredMinAltitude); // Further adjustments for speed, situation, etc. and desired minimum altitude after extending.
+                Vector3 target = vesselPos + extendDistance * currentDirection; // Target extend position.
+                if (extendingForBombing)
+                {
+                    isBombing = true;
+                    if (extendForMissile != null)
+                    {
+                        float vesselRadius = vessel.GetRadius();
+                        float vesselRadiusSqr = vesselRadius * vesselRadius;
+                        Vector3 projBombRelativePos = (extendForMissile.transform.position - vesselPos).ProjectOnPlanePreNormalized(vesselTransform.right); // Projected to the centerline of the plane.
+                        float bombSqrDist = projBombRelativePos.sqrMagnitude;
+                        if (bombSqrDist < vesselRadiusSqr) // While the most recently dropped bomb is too close, just pitch up away from it.
+                        {
+                            target = vesselPos - 50f / vesselRadius * Vector3.Lerp(vesselRadius * vesselTransform.forward, projBombRelativePos, bombSqrDist / vesselRadiusSqr) + 100f * vessel.srf_vel_direction; // Aim roughly 30° up and forwards.
+                            if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"Avoiding wing-slapping bombs {bombSqrDist.Sqrt():0.00} / {vesselRadius:0.00}.");
+                            FlyToPosition(s, target, allowCorrections: false);
+                            return;
+                        }
+                        else
+                        {
+                            extendForMissile = null; // Clear the bomb once we're safely away from it.
+                        }
+                    }
+                    target += upDirection * (extendDesiredMinRadarAltitude - (float)vessel.radarAltitude);
+                }
+                float targetRadarAltitude = BodyUtils.GetRadarAltitudeAtPos(target);
+                if (targetRadarAltitude < defaultAltitude)
+                    target += upDirection * ((float)vessel.radarAltitude - targetRadarAltitude); // Account for terrain changes if below defaultAltitude.
+                target = FlightPosition(target, extendDesiredMinRadarAltitude); // Further adjustments for speed, situation, etc. and desired minimum altitude after extending.
+                target = vesselPos + GetLimitedClimbDirectionForSpeed(target - vesselPos); // Limit climb rate to avoid stalling.
                 if (regainEnergy)
                 {
                     RegainEnergy(s, target - vessel.CoM);
@@ -3237,7 +3436,7 @@ namespace BDArmory.Control
                 }
                 else
                 {
-                    if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"Extending: {currentDistance:0}m of {extendDistance:0}m{(extendAbortTimer > 0 ? $" ({extendAbortTimer:F1}s of {extendAbortTime:F1}s)" : "")}");
+                    if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"Extending: {currentDistance:0}m of {extendDistance:0}m{(extendAbortTimer > 0 ? $" ({extendAbortTimer:F1}s of {extendAbortTime:F1}s)" : "")}. For bombing: {extendingForBombing}. Desired min alt: {extendDesiredMinRadarAltitude:0}.");
                     FlyToPosition(s, target);
                 }
             }
@@ -3245,6 +3444,86 @@ namespace BDArmory.Control
             {
                 StopExtending($"gone far enough ({currentDistance}m of {extendDistance}m)");
             }
+        }
+
+        bool CheckThreats(FlightCtrlState s)
+        {
+            // Calculate threat rating from any threats
+            float minimumEvasionTime = minEvasionTime;
+            threatRating = evasionThreshold + 1f; // Don't evade by default
+            wasEvading = evading;
+            evading = false;
+            if (extendAbortTimer < 0) // Extending is in cooldown.
+            {
+                extendAbortTimer += TimeWarp.fixedDeltaTime;
+                if (extendAbortTimer > 0) extendAbortTimer = 0;
+            }
+            var weaponManager = WeaponManager;
+            if (weaponManager != null)
+            {
+                bool evadeMissile = weaponManager.incomingMissileTime <= weaponManager.evadeThreshold;
+                if (evadeMissile && evasionMissileKinematic && weaponManager.incomingMissileVessel) // Ignore missiles when they are post-thrust and we are turning back towards target
+                {
+                    MissileBase mb = VesselModuleRegistry.GetMissileBase(weaponManager.incomingMissileVessel);
+                    if (mb != null)
+                        evadeMissile = !(kinematicEvasionState == KinematicEvasionStates.ToTarget && incomingMissileVessel == weaponManager.incomingMissileVessel && mb.MissileState == MissileBase.MissileStates.PostThrust);
+                }
+                else
+                    kinematicEvasionState = KinematicEvasionStates.None; // Reset missile kinematic evasion state
+
+                if (evadeMissile)
+                {
+                    threatRating = -1f; // Allow entering evasion code if we're under missile fire
+                    minimumEvasionTime = 0f; //  Trying to evade missile threats when they don't exist will result in NREs
+                    incomingMissileVessel = weaponManager.incomingMissileVessel;
+                }
+                else if (weaponManager.underFire && !ramming) // If we're ramming, ignore gunfire.
+                {
+                    if (weaponManager.incomingMissTime >= evasionTimeThreshold && weaponManager.incomingThreatDistanceSqr >= evasionMinRangeThreshold * evasionMinRangeThreshold) // If we haven't been under fire long enough or they're too close, ignore gunfire
+                    {
+                        threatRating = weaponManager.incomingMissDistance;
+                    }
+                }
+            }
+
+            if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"Threat Rating: {threatRating:G3}");
+
+            Vector3 vesselTransformPosition = vesselTransform.position;
+
+            // If we're currently evading or a threat is significant.
+            if ((evasiveTimer < minimumEvasionTime && evasiveTimer != 0) || threatRating < evasionThreshold)
+            {
+                if (evasiveTimer < minimumEvasionTime)
+                {
+                    threatRelativePosition = vessel.Velocity().normalized + vesselTransform.right;
+
+                    if (weaponManager)
+                    {
+                        if (weaponManager.incomingMissileVessel)//switch to weaponManager.missileisIncoming?
+                        {
+                            threatRelativePosition = weaponManager.incomingThreatPosition - vesselTransformPosition;
+                            if (extending)
+                                StopExtending("missile threat"); // Don't keep trying to extend if under fire from missiles
+                        }
+
+                        if (weaponManager.underFire)
+                        {
+                            threatRelativePosition = weaponManager.incomingThreatPosition - vesselTransformPosition;
+                        }
+                    }
+                }
+                Evasive(s);
+                evasiveTimer += Time.fixedDeltaTime;
+                turningTimer = 0;
+
+                if (evasiveTimer >= minimumEvasionTime)
+                {
+                    evasiveTimer = 0;
+                    collisionDetectionTicker = vesselCollisionAvoidanceTickerFreq + 1; //check for collision again after exiting evasion routine
+                }
+                if (evading) return true;
+            }
+            return false;
         }
 
         void FlyOrbit(FlightCtrlState s, Vector3d centerGPS, float radius, float speed, bool clockwise)
@@ -3321,13 +3600,22 @@ namespace BDArmory.Control
                 var wpName = WaypointCourses.CourseLocations[waypointCourseIndex].waypoints[activeWaypointIndex].name;
                 SetStatus($"Waypoint {activeWaypointIndex}{(string.IsNullOrEmpty(wpName) ? "" : $" {wpName}")} ({waypointRange:F0}m)");
             }
+            float finalMaxSpeed = maxSpeed;
             var waypointDirection = (waypointPosition - vesselPos).normalized;
-            if (waypointRange < (BDArmorySettings.WAYPOINTS_SCALE > 0 ? BDArmorySettings.WAYPOINTS_SCALE : (WaypointCourses.CourseLocations[waypointCourseIndex].waypoints[activeWaypointIndex].scale)) / 2) //gate radius
+            if (waypointTimeToCPA > 0)
             {
-                //if (VectorUtils.Angle(waypointDirection, vessel.ReferenceTransform.up) > maxAllowedAoA)//as we get closer angle to WP is going to very rapidly increase from ~0 to 90 if not *perfectly* aligned
-                //    waypointDirection = vessel.Velocity(); //so if within [gate radius] distance of the WP, if the angle to the gate exceeds max AOA angle, commit to current direaction to prevent control jerk at the last second as the AI tries to correct off-targetness
-                waypointDirection = Vector3.RotateTowards(vessel.srf_vel_direction, waypointDirection, Mathf.Deg2Rad * Mathf.Min(maxAllowedAoA, Mathf.Min(0.5f, 200f / (float)vessel.srfSpeed) * waypointRange), 0); //- maxAllowedAoA goes from 0 - 90; at default 35deg, would need to be going 400m/s through a 70m gate before speed and diameter matter; figure out different formula
-                //
+                if (waypointTimeToCPA < waypointControlJerkPreventionTime)
+                {
+                    // Limit requested AoA when approaching a gate to prevent last-minute control jerk while passing through the gate.
+                    waypointDirection = Vector3.RotateTowards(vessel.srf_vel_direction, waypointDirection, Mathf.Deg2Rad * maxAllowedAoA * waypointTimeToCPA / waypointControlJerkPreventionTime, 0);
+                }
+                if (waypointMaxSpeedReductionFactor > 0 && waypointTimeToCPA < waypointSlowDownLeadTime && activeWaypointIndex < waypoints.Count - 1)
+                {
+                    var nextWaypoint = waypoints[activeWaypointIndex + 1];
+                    var terrainAltitude = FlightGlobals.currentMainBody.TerrainAltitude(nextWaypoint.x, nextWaypoint.y);
+                    var nextWaypointPosition = FlightGlobals.currentMainBody.GetWorldSurfacePosition(nextWaypoint.x, nextWaypoint.y, nextWaypoint.z + terrainAltitude);
+                    finalMaxSpeed = Mathf.Max(minSpeed, maxSpeed * (1f - (waypointSlowDownLeadTime - waypointTimeToCPA) / waypointSlowDownLeadTime * waypointMaxSpeedReductionFactor * VectorUtils.Angle(vessel.srf_vel_direction, nextWaypointPosition - waypointPosition)));
+                }
             }
             waypointRay = new Ray(vesselPos, waypointDirection);
             if (Physics.Raycast(waypointRay, out waypointRayHit, waypointRange, (int)LayerMasks.Scenery))
@@ -3347,6 +3635,7 @@ namespace BDArmory.Control
             }
             SetWaypointRollAndYaw();
             steerMode = SteerModes.NormalFlight; // Make sure we're using the correct steering mode.
+            AdjustThrottle(finalMaxSpeed, true);
             FlyToPosition(s, vesselPos + waypointDirection * Mathf.Min(500f, waypointRange), false); // Target up to 500m ahead so that max altitude restrictions apply reasonably.
         }
 
@@ -3391,7 +3680,7 @@ namespace BDArmory.Control
             if (waypointPreRollTime > 0)
             {
                 var range = (float)vessel.speed * waypointPreRollTime; // Pre-roll ahead of the waypoint.
-                if (waypointRange < range && activeWaypointIndex < waypoints.Count() - 1) // Within range of a waypoint and it's not the final one => use the waypoint roll target.
+                if (waypointRange < range && activeWaypointIndex < waypoints.Count - 1) // Within range of a waypoint and it's not the final one => use the waypoint roll target.
                 {
                     var nextWaypoint = waypoints[activeWaypointIndex + 1];
                     var terrainAltitude = FlightGlobals.currentMainBody.TerrainAltitude(nextWaypoint.x, nextWaypoint.y);
@@ -3418,9 +3707,9 @@ namespace BDArmory.Control
 
         void SetWaypointTerrainAvoidance()
         {
-            UI_FloatRange field = (UI_FloatRange)Fields["waypointTerrainAvoidance"].uiControlEditor;
+            UI_FloatRange field = (UI_FloatRange)Fields[nameof(waypointTerrainAvoidance)].uiControlEditor;
             field.onFieldChanged = OnWaypointTerrainAvoidanceUpdated;
-            field = (UI_FloatRange)Fields["waypointTerrainAvoidance"].uiControlFlight;
+            field = (UI_FloatRange)Fields[nameof(waypointTerrainAvoidance)].uiControlFlight;
             field.onFieldChanged = OnWaypointTerrainAvoidanceUpdated;
             OnWaypointTerrainAvoidanceUpdated(null, null);
         }
@@ -3443,6 +3732,7 @@ namespace BDArmory.Control
         }
 
         static string[] kinematicEvasionStateStrings = ["", " (Turning Hot)", " (Cranking)", " (Notching)", " (Turning Cold)", " (Notching & Diving)"];
+        bool emergencyNotch = false;
 
         void Evasive(FlightCtrlState s)
         {
@@ -3489,36 +3779,26 @@ namespace BDArmory.Control
             {
                 Vector3 targetDirection;
                 bool overrideThrottle = false;
+                Vector3d vesselVel = vessel.Velocity();
                 if ((closingTime <= 1.5f) && (!weaponManager.isChaffing)) // Missile is about to impact, pull a hard turn
                 {
                     if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"Missile about to impact! pull away!");
 
                     AdjustThrottle(maxSpeed, false, !weaponManager.isFlaring);
 
-                    Vector3 cross = Vector3.Cross(missileThreat.transform.position - vesselTransform.position, vessel.Velocity()).normalized;
+                    Vector3 cross = Vector3.Cross(missileThreat.CoM - vessel.CoM, vesselVel).normalized;
                     if (Vector3.Dot(cross, -vesselTransform.forward) < 0)
                     {
                         cross = -cross;
                     }
-                    targetDirection = (50 * vessel.Velocity() / vessel.srfSpeed + 100 * cross).normalized;
+                    targetDirection = ((50.0 / vessel.srfSpeed) * vesselVel + 100 * cross).normalized;
                 }
                 else // Fly at 90 deg to missile to put max distance between ourselves and dispensed flares/chaff
                 {
                     bool inVacuum = vessel.InNearVacuum();
                     // Break off at 90 deg to missile
-                    Vector3 threatDirection;
-                    // If in space or not SARH (note that no radarTarget.exists check is made, but this *should* be fine)
-                    /*if (!BDArmorySettings.RADAR_NOTCHING || inVacuum || missileThreatMB.TargetingMode != MissileBase.TargetingModes.Radar || !missileThreatMB.vrd || !missileThreatMB.radarTarget.lockedByRadar)
-                    {
-                        threatDirection = -1f * missileThreat.Velocity(); // Use missile vel
-                    }
-                    else
-                    {
-                        threatDirection = -1f * missileThreatMB.radarTarget.lockedByRadar.vessel.Velocity(); // Use radar parent vessel vel
-                    }*/
-
-                    threatDirection = -1f * missileThreat.Velocity().ProjectOnPlanePreNormalized(upDirection);
-                    float sign = Vector3.SignedAngle(threatDirection, vessel.Velocity().ProjectOnPlanePreNormalized(upDirection), upDirection);
+                    Vector3 threatDirection = -1f * missileThreat.Velocity().ProjectOnPlanePreNormalized(upDirection);
+                    float sign = Vector3.SignedAngle(threatDirection, vesselVel.ProjectOnPlanePreNormalized(upDirection), upDirection);
                     Vector3 breakDirection = Vector3.Cross(Mathf.Sign(sign) * upDirection, threatDirection).ProjectOnPlanePreNormalized(upDirection); // Break left or right depending on which side the missile is coming in on.
 
                     // Missile kinematics check to see if alternate break directions are better (crank or turn around and run)
@@ -3534,12 +3814,6 @@ namespace BDArmory.Control
                         {
                             notch = true;
                             dive = true;
-                            if (weaponManager.incomingMissileTime > weaponManager.cmThreshold)
-                            {
-                                float t = Mathf.Clamp01((weaponManager.incomingMissileTime - weaponManager.cmThreshold) / (weaponManager.evadeThreshold - weaponManager.cmThreshold));
-                                t = -1.72f * t * t * t + 4.06f * t * t - 3.34f * t + 1f;
-                                diveAngle = Mathf.Lerp(35f, 75f, t); // Gradually dive more as missile gets closer
-                            }
                         }
                         else if (kinematicEvasionState == KinematicEvasionStates.Notch)
                         {
@@ -3558,12 +3832,21 @@ namespace BDArmory.Control
                         float angle = Mathf.Clamp((float)vessel.radarAltitude - minAltitude, 0, diveScale) / diveScale * 90;
                         float angleAdjMissile = Mathf.Max(Mathf.Asin(((float)vessel.radarAltitude - (float)weaponManager.incomingMissileVessel.radarAltitude) /
                             weaponManager.incomingMissileDistance) * Mathf.Rad2Deg, 0f); // Don't dive into the missile if it's coming from below
+
+                        if (weaponManager.incomingMissileTime > weaponManager.cmThreshold)
+                        {
+                            float t = Mathf.Clamp01((weaponManager.incomingMissileTime - weaponManager.cmThreshold) / (weaponManager.evadeThreshold - weaponManager.cmThreshold));
+                            t = -1.72f * t * t * t + 4.06f * t * t - 3.34f * t + 1f;
+                            diveAngle = Mathf.Lerp(35f, 75f, t); // Gradually dive more as missile gets closer
+                        }
+
                         diveAngle = Mathf.Clamp(angle - angleAdjMissile, 0, diveAngle) * Mathf.Deg2Rad;
                         //breakDirection = Vector3.RotateTowards(breakDirection, -upDirection, angle, 0);
                     }
                     if (notch)
                     {
                         Vector3 radarDir;
+                        // If in space or not SARH (note that no radarTarget.exists check is made, but this *should* be fine)
                         if (!BDArmorySettings.RADAR_NOTCHING || inVacuum || missileThreatMB.TargetingMode != MissileBase.TargetingModes.Radar || !missileThreatMB.vrd || !missileThreatMB.radarTarget.lockedByRadar)
                         {
                             radarDir = VectorUtils.NormalizedDiff(missileThreat.CoM, vessel.CoM); // Use missile dir
@@ -3573,7 +3856,36 @@ namespace BDArmory.Control
                             radarDir = VectorUtils.NormalizedDiff(missileThreatMB.radarTarget.lockedByRadar.vessel.CoM, vessel.CoM); // Use radar parent vessel dir
                         }
 
-                        breakDirection = NotchDir(breakDirection, radarDir, dive ? diveAngle : 0f);
+                        if (!inVacuum)
+                        {
+                            emergencyNotch = emergencyNotch && weaponManager.isChaffing;
+                            if (evasionMissileEmergencyNotchVel > 0 && weaponManager.isChaffing && (emergencyNotch || Mathf.Abs(Vector3.Dot(vesselVel, radarDir)) > evasionMissileEmergencyNotchVel))
+                            {
+                                emergencyNotch = true;
+                                // Emergency notch, get us notched ASAP!
+                                kinematicEvasionStatus = " (Emergency Notch)";
+                                if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.Append(" Emergency Notch!");
+                                breakDirection = vesselVel.ProjectOnPlanePreNormalized(radarDir);
+                            }
+                            else
+                            {
+                                emergencyNotch = false;
+                                // Standard notch
+                                //breakDirection = NotchDir(breakDirection, radarDir, dive ? diveAngle : 0f);
+                                const float halfPi = Mathf.PI * 0.5f;
+                                breakDirection = VectorUtils.ConePlaneIntercept(breakDirection, radarDir, -vessel.up, (dive ? (halfPi - diveAngle) : halfPi));
+                            }
+                        }
+                        else
+                        {
+                            // No need to worry about diving or emergencyNotch in a vacuum...
+                            emergencyNotch = false;
+                            breakDirection = vesselVel.ProjectOnPlanePreNormalized(radarDir);
+                        }
+                    }
+                    else
+                    {
+                        emergencyNotch = false;
                     }
                     if (BDArmorySettings.DEBUG_LINES) debugBreakDirection = breakDirection;
 
@@ -3721,7 +4033,7 @@ namespace BDArmory.Control
             FlyToPosition(s, target);
         }
 
-        /// <summary>
+        /*/// <summary>
         /// Calculates the appropriate notch direction based on the direction to the radar, "radarDir",
         /// the commanded "diveAngle" (radians, +ve down, 0 is level flight), and "breakDirection", the preferred
         /// direction of travel (as there are potential two solutions).
@@ -3890,7 +4202,7 @@ namespace BDArmory.Control
 
             sol1 = new Vector3(xsol1, ysol1, zsol1);
             sol2 = new Vector3(xsol2, ysol2, zsol2);
-        }
+        }*/
 
         Vector3 MissileKinematicEvasion(Vector3 breakDirection, Vector3 threatDirection)
         {
@@ -4335,7 +4647,8 @@ namespace BDArmory.Control
                             }
                         terrainAlertNormal = alertNormal.normalized;
                         if (BDArmorySettings.DEBUG_LINES) terrainAlertDebugDir = terrainAlertNormal;
-                        terrainAlertDirection = vesselSrfVelDir.ProjectOnPlanePreNormalized(terrainAlertNormal).normalized;
+                        // Bias the alert direction by the Immelmann pitch-up bias to favour pulling up if approaching near vertically.
+                        terrainAlertDirection = Vector3.RotateTowards(vesselSrfVelDir, vesselTransform.up, Mathf.Deg2Rad * ImmelmannPitchUpBias, 0).ProjectOnPlanePreNormalized(terrainAlertNormal).normalized;
                         float sinTheta = Math.Min(0.0f, Vector3.Dot(vesselSrfVelDir, terrainAlertNormal)); // sin(theta) (measured relative to the plane of the surface).
                         float oneMinusCosTheta = 1.0f - BDAMath.Sqrt(Math.Max(0.0f, 1.0f - sinTheta * sinTheta));
                         turnRadiusTwiddleFactor = (turnRadiusTwiddleFactorMin + turnRadiusTwiddleFactorMax) / 2.0f - (turnRadiusTwiddleFactorMax - turnRadiusTwiddleFactorMin) / 2.0f * Vector3.Dot(terrainAlertNormal, -vessel.transform.forward); // This would depend on roll rate (i.e., how quickly the vessel can reorient itself to perform the terrain avoidance maneuver) and probably other things.
@@ -4361,7 +4674,7 @@ namespace BDArmory.Control
                             terrainAlertDistance = (float)vessel.altitude;
                             terrainAlertNormal = upDirection;
                             terrainAlertNormalColour = Color.blue;
-                            terrainAlertDirection = vesselSrfVelDir.ProjectOnPlanePreNormalized(upDirection).normalized;
+                            terrainAlertDirection = Vector3.RotateTowards(vesselSrfVelDir, vesselTransform.up, Mathf.Deg2Rad * ImmelmannPitchUpBias, 0).ProjectOnPlanePreNormalized(upDirection).normalized;
                             avoidingTerrain = true;
 
                             if (BDArmorySettings.DEBUG_LINES)
@@ -4508,16 +4821,19 @@ namespace BDArmory.Control
         {
             if (Vector3.Dot(direction, upDirection) < 0)
             {
-                if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"climb limit angle: unlimited");
                 return direction; //only use this if climbing
             }
 
             Vector3 planarDirection = direction.ProjectOnPlanePreNormalized(upDirection);
+            float speedRatio = (float)vessel.srfSpeed / minSpeed;
+            float angleLimit = Mathf.Clamp(speedRatio * (speedController.TWR + 1f) * (speedController.TWR + speedRatio), 5, 90);
+            if (VectorUtils.Angle(direction, planarDirection) < angleLimit)
+            {
+                return direction; // We're within the limit.
+            }
 
-            float angle = Mathf.Clamp((float)vessel.srfSpeed * 0.15f * speedController.TWR, 5, 90);
-
-            if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"climb limit angle: {angle}");
-            return Vector3.RotateTowards(planarDirection, direction, angle * Mathf.Deg2Rad, 0);
+            if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"climb limit angle: {angleLimit}");
+            return Vector3.RotateTowards(planarDirection, direction, angleLimit * Mathf.Deg2Rad, 0);
         }
 
         void UpdateGAndAoALimits(FlightCtrlState s)
@@ -4807,7 +5123,7 @@ namespace BDArmory.Control
             {
                 if (
                     (canExtend && targetDistance > BankedTurnDistance) // For long-range turning, do a banked turn (horizontal) instead to conserve energy, but only if extending is allowed.
-                    || isBombing) // Or for doing a bombing run as height changes mess with the approach.
+                    || (isBombing && !DivebombStarted)) // Or for doing a level bombing run as height changes mess with the approach.
                 {
                     targetPosition = vesselTransformPos + Vector3.Cross(Vector3.Cross(projectedDirection, projectedTargetDirection), projectedDirection).normalized * 200;
                 }
@@ -4866,13 +5182,23 @@ namespace BDArmory.Control
             var weaponManager = WeaponManager;
             var scale = weaponManager != null ? Mathf.Max(2500f, weaponManager.gunRange) : 2500f;
             if (isBombing) scale *= 2; // Double the scale when bombing.
-            var scaledDistance = (targetPosition - vessel.transform.position).magnitude / scale;
+            var relativePosition = targetPosition - vessel.CoM;
+            var scaledDistance = relativePosition.magnitude / scale;
             if (scaledDistance <= 1) return targetPosition; // No modification if the target is within the gun range.
             scaledDistance = BDAMath.Sqrt(scaledDistance);
             var targetAlt = BodyUtils.GetRadarAltitudeAtPos(targetPosition);
             var newAlt = targetAlt / scaledDistance + defaultAltitude * (scaledDistance - 1) / scaledDistance;
-            if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"Adjusting fly-to altitude from {targetAlt:0}m to {newAlt:0}m (scaled distance: {scaledDistance:0.0}m)");
-            return targetPosition + (newAlt - targetAlt) * upDirection;
+            if (scaledDistance > 2) // Aim for the new alt, but also at a closer point to avoid planet curvature issues and adjust for terrain.
+            {
+                targetPosition = vessel.CoM + scale * relativePosition.normalized;
+                targetPosition += (newAlt - BodyUtils.GetRadarAltitudeAtPos(targetPosition)) * upDirection;
+            }
+            else
+            {
+                targetPosition += (newAlt - targetAlt) * upDirection;
+            }
+            if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"Adjusting fly-to altitude from {targetAlt:0}m to {newAlt:0}m (scaled distance: {scaledDistance:0.0})");
+            return targetPosition;
         }
 
         private float SteerPower(Axis axis)
@@ -5039,47 +5365,109 @@ namespace BDArmory.Control
                 return;
             }
 
-            if (command == PilotCommands.Follow)
+            switch (command)
             {
-                SetStatus("Follow");
-                UpdateFollowCommand(s);
-            }
-            else if (command == PilotCommands.FlyTo)
-            {
-                if (AutoTune) // Actually fly to the specified point.
-                {
-                    SetStatus("AutoTuning");
-                    AdjustThrottle(autoTuningSpeed, true);
-                    FlyToPosition(s, assignedPositionWorld);
-                }
-                else // Orbit around the assigned point at the default altitude.
-                {
-                    SetStatus("Fly To");
-                    FlyOrbit(s, assignedPositionGeo, 2500, idleSpeed, ClockwiseOrbit);
-                }
-            }
-            else if (command == PilotCommands.Attack)
-            {
-                var weaponManager = WeaponManager;
-                if (targetVessel != null || weaponManager == null) // Found a target or lost our WM.
-                {
-                    ReleaseCommand(false);
-                    return;
-                }
-                else
-                {
-                    if (weaponManager.underAttack || weaponManager.underFire) // Switch to Free to allow combat behaviours, but continue flying towards the attack point for now.
-                        ReleaseCommand(false);
-                    SetStatus("Attack");
-                    if (BDArmorySettings.RUNWAY_PROJECT && BDArmorySettings.RUNWAY_PROJECT_ROUND == 77)
+                case PilotCommands.Follow:
+                    SetStatus("Follow");
+                    UpdateFollowCommand(s);
+                    break;
+                case PilotCommands.FlyTo:
+                    if (AutoTune) // Actually fly to the specified point.
                     {
-                        AdjustThrottle(maxSpeed, false);
-                        FlyToPosition(s, vesselTransform.position + upDirection * BDArmorySettings.GUARD_MODE_TRIGGER_ALT);
+                        SetStatus("AutoTuning");
+                        AdjustThrottle(autoTuningSpeed, true);
+                        FlyToPosition(s, assignedPositionWorld);
                     }
-                    else
-                        FlyOrbit(s, assignedPositionGeo, 2500, maxSpeed, ClockwiseOrbit);
-                }
+                    else // Orbit around the assigned point at the default altitude.
+                    {
+                        SetStatus("Fly To");
+                        FlyOrbit(s, assignedPositionGeo, 2500, idleSpeed, ClockwiseOrbit);
+                    }
+                    break;
+                case PilotCommands.Attack:
+                    {
+                        var weaponManager = WeaponManager;
+                        if (targetVessel != null || weaponManager == null) // Found a target or lost our WM.
+                        {
+                            ReleaseCommand(false);
+                            return;
+                        }
+                        else
+                        {
+                            if (weaponManager.underAttack || weaponManager.underFire) // Switch to Free to allow combat behaviours, but continue flying towards the attack point for now.
+                                ReleaseCommand(false);
+                            SetStatus("Attack");
+                            if (BDArmorySettings.RUNWAY_PROJECT && BDArmorySettings.RUNWAY_PROJECT_ROUND == 77)
+                            {
+                                AdjustThrottle(maxSpeed, false);
+                                FlyToPosition(s, vesselTransform.position + upDirection * BDArmorySettings.GUARD_MODE_TRIGGER_ALT);
+                            }
+                            else
+                                FlyOrbit(s, assignedPositionGeo, 2500, maxSpeed, ClockwiseOrbit);
+                        }
+                    }
+                    break;
+                case PilotCommands.WingAttack:
+                    {
+                        if (commandLeader == null) // The leader died.
+                        {
+                            ReleaseCommand();
+                            return;
+                        }
+                        if (CheckThreats(s))
+                        {
+                            ReleaseCommand(false, true); // Switch to Free temporarily to allow evading threats, but return to wing once threat is no longer valid.
+                            return;
+                        }
+                        var weaponManager = WeaponManager;
+                        if (weaponManager != null && targetVessel != null && (targetVessel.CoM - vessel.CoM).sqrMagnitude < commandWingAttackRange * commandWingAttackRange)
+                        {
+                            ReleaseCommand(false, true); // Target in range, attack, then return to the wing.
+                            return;
+                        }
+                        SetStatus("Wing Attack");
+                        if (commandFollowIndex == -1) // We're the leader.
+                        {
+                            float speed = GetWingAttackSpeed();
+                            FlyOrbit(s, assignedPositionGeo, 2500, speed, ClockwiseOrbit);
+                        }
+                        else
+                            UpdateFollowCommand(s);
+                    }
+                    break;
             }
+        }
+
+        /// <summary>
+        /// Dynamically adjust the Wing Attack speed of the wing leader to find the fastest speed the wing can fly in formation.
+        /// </summary>
+        /// <returns></returns>
+        float wingAttackSpeed = 0;
+        SmoothingF wingAttackOOP = null;
+        float GetWingAttackSpeed()
+        {
+            var weaponManager = WeaponManager;
+            if (weaponManager == null) return maxSpeed; // Failsafe
+            var wingCommander = weaponManager.wingCommander;
+            var wingmen = wingCommander.wingmen.Where(wm => wm.aiType == AIType.PilotAI && !wm.vessel.LandedOrSplashed).Cast<BDModulePilotAI>().ToList(); // Ignore team members of other types or landed/splashed vessels.
+            if (wingmen.Count == 0) return maxSpeed; // No wingmen!
+            float lowerLimit = wingmen.Min(w => w.idleSpeed);
+            var outOfPosition = wingmen.Average(wm => Mathf.Max(0f, Vector3.Dot(wm.GetFormationPosition() - wm.vessel.CoM, vessel.srf_vel_direction)));
+            wingAttackOOP.Update(outOfPosition);
+            outOfPosition = wingAttackOOP.At(1f); // 1s ahead
+            var oopFactor = Mathf.Clamp(Mathf.Exp(0.00002f * (10f - outOfPosition)), 0.9998f, 1.0002f);
+            float upperLimit = Mathf.Max((1f + 100f * Mathf.Max(oopFactor - 1f, 0f)) * (float)vessel.srfSpeed, lowerLimit);
+            wingAttackSpeed = Mathf.Clamp(wingAttackSpeed * oopFactor, lowerLimit, upperLimit);
+            if (BDArmorySettings.DEBUG_TELEMETRY || BDArmorySettings.DEBUG_AI) debugString.AppendLine($"Wing Attack spd: {wingAttackSpeed:0.0}m/s, oop: {outOfPosition:0.0}m ({oopFactor - 1f:G3}), lim: {lowerLimit:0.0}m/s");
+            return wingAttackSpeed;
+        }
+
+        public override void CommandWingAttack(ModuleWingCommander leader, int followerIndex, Vector3 gpsCoords, float breakRange)
+        {
+            base.CommandWingAttack(leader, followerIndex, gpsCoords, breakRange);
+            wingAttackSpeed = 0; // Reset the wing attack speed tracker.
+            if (wingAttackOOP == null) wingAttackOOP = new(Mathf.Exp(Mathf.Log(0.5f) * Time.fixedDeltaTime));
+            wingAttackOOP.Reset(0);
         }
 
         void UpdateFollowCommand(FlightCtrlState s)
@@ -5097,7 +5485,7 @@ namespace BDArmory.Control
 
             Vector3 flyPos;
             float finalMaxSpeed;
-            var currentPosition = vesselTransform.position;
+            var currentPosition = vessel.CoM;
             float distanceToPos = Vector3.Distance(currentPosition, commandPosition);
             useFollowHints = distanceToPos < followHintThreshold;
 
@@ -5158,7 +5546,9 @@ namespace BDArmory.Control
                 velocityTransform.rotation = commandLeader.vessel.ReferenceTransform.rotation;
             }
 
-            Vector3d pos = velocityTransform.TransformPoint(commandLeader.GetFormationPosition(commandFollowIndex));
+            Vector3 formationPosition = commandLeader.GetFormationPosition(commandFollowIndex);
+            formationPosition.z = -formationPosition.z; // +z is downwards relative to the velocityTransform, but +formationPosition.z is upwards.
+            Vector3d pos = velocityTransform.TransformPoint(formationPosition);
 
             velocityTransform.localPosition = origVLPos;
             velocityTransform.rotation = origVRot;
@@ -5204,6 +5594,7 @@ namespace BDArmory.Control
 #endif
             if (IsEvading && debugBreakDirection != default) GUIUtils.DrawLineBetweenWorldPositions(vesselTransformPos, vesselTransformPos + debugBreakDirection.normalized * 20, 5, Color.cyan);
             GUIUtils.DrawLineBetweenWorldPositions(vesselTransformPos + (0.05f * vesselTransform.right), vesselTransformPos + (0.05f * vesselTransform.right) + angVelRollTarget, 2, Color.green);
+            if (IsExtending) GUIUtils.DrawLineBetweenWorldPositions(vesselTransformPos, lastExtendTargetPosition, 2, Color.grey);
 
             Vector3 vesseltPos = vessel.transform.position; // Not quite sure if there's a difference between this and vesselTransform.position
 

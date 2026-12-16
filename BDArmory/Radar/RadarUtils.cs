@@ -126,10 +126,14 @@ namespace BDArmory.Radar
             { 174.000f, -17.378f},
             { 178.000f, 3.067f}
         };
+
+        private static Vector3[] rcsAspectsConstantDir;
+        private static bool rcsAspectsConstantDirSet = false;
+
         private static float[,] rcsAspectsRealTime = new float[107, 2] {
             { 0f, 0f},
             { 90f, 0f},
-            { 180f, 0f},
+            { 0f, 90f},
             { 11.25f, 0f},
             { 22.5f, 0f},
             { 33.75f, 0f},
@@ -228,27 +232,32 @@ namespace BDArmory.Radar
             { 112.5f, -66.31579f},
             { 157.5f, 66.31579f},
             { 157.5f, -66.31579f},
-            { 0f, 90f},
             { 0f, -90f},
             { 90f, 90f},
             { 90f, -90f},
+            { 180f, 0f},
             { 180f, 90f},
             { 180f, -90f},
         };
+
+        private static Vector3[] rcsAspectsRealTimeDir;
+        private static bool rcsAspectsRealTimeDirSet = false;
 
         public static float minRCSHeatmap = float.MaxValue;
         public static float maxRCSHeatmap = 0f;
 
         private static int numAspectsForOverallRTEval = 83; // Use the first N rows of rcsAspectsRealTime for evaluating overall craft RCS
         public static float[,] editorRCSAspects = new float[3, 3]; // Worst three aspects
+        public static Vector3[] editorRCSAspectsDir = new Vector3[3];
+        public static float[,] RCSMatrix = null; // RCS Matrix for aspected
         static Shader RCSshader;
-        static double[] rcsValues;
+        static double[] rcsValues = [];
         static Color32[] pixels;
 
         /// <summary>
         /// Force radar signature update
         /// Optionally, pass in a list of the vessels to update, otherwise all vessels in BDATargetManager.LoadedVessels get updated.
-        /// 
+        ///
         /// This appears to cause a rather large amount of memory to be consumed (not actually a leak though).
         /// </summary>
         public static void ForceUpdateRadarCrossSections(List<Vessel> vessels = null)
@@ -317,7 +326,7 @@ namespace BDArmory.Radar
             }
         }
 
-        private static float RCSMatrixEval(float[,] rcsMatrix, float overallRCS, float azAngle, float elAngle)
+        public static float RCSMatrixEval(float[,] rcsMatrix, float overallRCS, float azAngle, float elAngle)
         {
             float rcs;
 
@@ -447,6 +456,7 @@ namespace BDArmory.Radar
 
                     ti.radarBaseSignatureNeedsUpdate = false;
                     ti.radarSignatureMatrixNeedsUpdate = false;
+                    ti.UpdateBounds();
                     missile.updateRadarCS = false;
 
                     if (updateJammers)
@@ -577,9 +587,36 @@ namespace BDArmory.Radar
         public static TargetInfo RenderVesselRadarSnapshot(Vessel v, Transform t, TargetInfo ti = null, bool inEditorZoom = false)
         {
             if (VesselModuleRegistry.IgnoredVesselTypes.Contains(v.vesselType)) Debug.LogError($"[BDArmory.RadarUtils]: Rendering radar snapshot of {v.vesselName}, which should be being ignored!");
-            int numAspects = (BDArmorySettings.ASPECTED_RCS) ? rcsAspectsRealTime.GetLength(0) : rcsAspectsConstant.GetLength(0); // Number of aspects
-            float[,] rcsAspects = new float[numAspects, 2];
-            rcsAspects = (BDArmorySettings.ASPECTED_RCS) ? rcsAspectsRealTime : rcsAspectsConstant;
+            bool aspected = BDArmorySettings.ASPECTED_RCS;
+            float[,] rcsAspects = (aspected) ? rcsAspectsRealTime : rcsAspectsConstant;
+            int numAspects = rcsAspects.GetLength(0); // Number of aspects
+            Vector3[] rcsDirArray = aspected ? rcsAspectsRealTimeDir : rcsAspectsConstantDir;
+            if (!(aspected ? rcsAspectsRealTimeDirSet : rcsAspectsConstantDirSet))
+            {
+                rcsDirArray = new Vector3[numAspects];
+                for (int i = 0; i < rcsDirArray.Length; i++)
+                {
+                    float cosEl = Mathf.Cos(rcsAspects[i, 1] / 180f * Mathf.PI);
+                    float sinEl = Mathf.Sin(rcsAspects[i, 1] / 180f * Mathf.PI); // Mathf.Sign(rcsAspects[i, 1]) * Mathf.Sqrt(1f - cosEl * cosEl); // Technically faster, but might as well be more accurate since we only calc this once
+                    float cosAz = Mathf.Cos(rcsAspects[i, 0] / 180f * Mathf.PI);
+                    float sinAz = Mathf.Sin(rcsAspects[i, 0] / 180f * Mathf.PI); // Mathf.Sqrt(1f - cosAz * cosAz);
+                    // Pre-calculate aspect directions in local coords
+                    rcsDirArray[i] = new Vector3(-cosEl * sinAz,
+                                                  cosEl * cosAz,
+                                                 -sinEl);
+                }
+
+                if (aspected)
+                {
+                    rcsAspectsRealTimeDir = rcsDirArray;
+                    rcsAspectsRealTimeDirSet = true;
+                }
+                else
+                {
+                    rcsAspectsConstantDir = rcsDirArray;
+                    rcsAspectsConstantDirSet = true;
+                }
+            }
             float[,] rcsMatrix = new float[numAspects, 3];
             const float radarDistance = 1000f;
             const float radarFOV = 2.0f;
@@ -655,11 +692,14 @@ namespace BDArmory.Radar
                 SetHangarRender(false);
 
             float rcsVariable = 0f;
-            if (editorRCSAspects is null) editorRCSAspects = new float[3, 3];
+            //if (editorRCSAspects is null) editorRCSAspects = new float[3, 3];
             Array.Clear(editorRCSAspects, 0, 9);
-            if (rcsValues is null)
-                rcsValues = new double[numAspects];
-            else
+            //if (editorRCSAspectsDir is null) editorRCSAspectsDir = new Vector3[3];
+            Array.Clear(editorRCSAspectsDir, 0, 3);
+            //if (rcsValues is null)
+            //    rcsValues = new double[numAspects];
+            //else
+            if (rcsValues.Length != numAspects)
                 Array.Resize(ref rcsValues, numAspects);
             Array.Clear(rcsValues, 0, numAspects);
             Vector3 aspect;
@@ -667,8 +707,9 @@ namespace BDArmory.Radar
             for (int i = 0; i < numAspects; i++)
             {
                 // Determine camera vector for aspect
-                aspect = Vector3.RotateTowards(t.up, -t.up, rcsAspects[i, 0] / 180f * Mathf.PI, 0);
-                aspect = Vector3.RotateTowards(aspect, Vector3.Cross(t.right, t.up), -rcsAspects[i, 1] / 180f * Mathf.PI, 0);
+                aspect = t.TransformDirection(rcsDirArray[i]);
+                //aspect = Vector3.RotateTowards(t.up, -t.up, rcsAspects[i, 0] / 180f * Mathf.PI, 0);
+                //aspect = Vector3.RotateTowards(aspect, Vector3.Cross(t.right, t.up), -rcsAspects[i, 1] / 180f * Mathf.PI, 0);
 
                 // Render aspect
                 RenderSinglePass(v, t, false, aspect, vesselbounds, radarDistance, radarFOV, rcsRenderingVariable, drawTextureVariable);
@@ -704,30 +745,36 @@ namespace BDArmory.Radar
                             editorRCSAspects[2, 0] = editorRCSAspects[1, 0];
                             editorRCSAspects[2, 1] = editorRCSAspects[1, 1];
                             editorRCSAspects[2, 2] = editorRCSAspects[1, 2];
+                            editorRCSAspectsDir[2] = editorRCSAspectsDir[1];
 
                             editorRCSAspects[1, 0] = editorRCSAspects[0, 0];
                             editorRCSAspects[1, 1] = editorRCSAspects[0, 1];
                             editorRCSAspects[1, 2] = editorRCSAspects[0, 2];
+                            editorRCSAspectsDir[1] = editorRCSAspectsDir[0];
 
                             editorRCSAspects[0, 0] = rcsAspects[i, 0];
                             editorRCSAspects[0, 1] = rcsAspects[i, 1];
                             editorRCSAspects[0, 2] = rcsVariable;
+                            editorRCSAspectsDir[0] = aspect;
                         }
                         else if (rcsVariable > editorRCSAspects[1, 2])
                         {
                             editorRCSAspects[2, 0] = editorRCSAspects[1, 0];
                             editorRCSAspects[2, 1] = editorRCSAspects[1, 1];
                             editorRCSAspects[2, 2] = editorRCSAspects[1, 2];
+                            editorRCSAspectsDir[2] = editorRCSAspectsDir[1];
 
                             editorRCSAspects[1, 0] = rcsAspects[i, 0];
                             editorRCSAspects[1, 1] = rcsAspects[i, 1];
                             editorRCSAspects[1, 2] = rcsVariable;
+                            editorRCSAspectsDir[1] = aspect;
                         }
                         else if (rcsVariable > editorRCSAspects[2, 2])
                         {
                             editorRCSAspects[2, 0] = rcsAspects[i, 0];
                             editorRCSAspects[2, 1] = rcsAspects[i, 1];
                             editorRCSAspects[2, 2] = rcsVariable;
+                            editorRCSAspectsDir[2] = aspect;
                         }
                     }
                     else if (BDArmorySettings.ASPECTED_RCS && i <= 2) // For aspected RCS use first three evaluated aspects
@@ -735,6 +782,7 @@ namespace BDArmory.Radar
                         editorRCSAspects[i, 0] = rcsAspects[i, 0];
                         editorRCSAspects[i, 1] = rcsAspects[i, 1];
                         editorRCSAspects[i, 2] = rcsVariable;
+                        editorRCSAspectsDir[i] = aspect;
                     }
                 }
 
@@ -755,21 +803,24 @@ namespace BDArmory.Radar
             if (inEditorZoom)
             {
                 // Determine camera vectors for aspects
-                Vector3 aspect1 = Vector3.RotateTowards(t.up, -t.up, editorRCSAspects[0, 0] / 180f * Mathf.PI, 0);
+                /*Vector3 aspect1 = Vector3.RotateTowards(t.up, -t.up, editorRCSAspects[0, 0] / 180f * Mathf.PI, 0);
                 aspect1 = Vector3.RotateTowards(aspect1, Vector3.Cross(t.right, t.up), -editorRCSAspects[0, 1] / 180f * Mathf.PI, 0);
                 Vector3 aspect2 = Vector3.RotateTowards(t.up, -t.up, editorRCSAspects[1, 0] / 180f * Mathf.PI, 0);
                 aspect2 = Vector3.RotateTowards(aspect2, Vector3.Cross(t.right, t.up), -editorRCSAspects[1, 1] / 180f * Mathf.PI, 0);
                 Vector3 aspect3 = Vector3.RotateTowards(t.up, -t.up, editorRCSAspects[2, 0] / 180f * Mathf.PI, 0);
-                aspect3 = Vector3.RotateTowards(aspect3, Vector3.Cross(t.right, t.up), -editorRCSAspects[2, 1] / 180f * Mathf.PI, 0);
+                aspect3 = Vector3.RotateTowards(aspect3, Vector3.Cross(t.right, t.up), -editorRCSAspects[2, 1] / 180f * Mathf.PI, 0);*/
 
                 // Render three highest aspects
-                RenderSinglePass(v, t, inEditorZoom, aspect1, vesselbounds, radarDistance, radarFOV, rcsRendering1, drawTexture1);
-                RenderSinglePass(v, t, inEditorZoom, aspect2, vesselbounds, radarDistance, radarFOV, rcsRendering2, drawTexture2);
-                RenderSinglePass(v, t, inEditorZoom, aspect3, vesselbounds, radarDistance, radarFOV, rcsRendering3, drawTexture3);
+                RenderSinglePass(v, t, inEditorZoom, editorRCSAspectsDir[0], vesselbounds, radarDistance, radarFOV, rcsRendering1, drawTexture1);
+                RenderSinglePass(v, t, inEditorZoom, editorRCSAspectsDir[1], vesselbounds, radarDistance, radarFOV, rcsRendering2, drawTexture2);
+                RenderSinglePass(v, t, inEditorZoom, editorRCSAspectsDir[2], vesselbounds, radarDistance, radarFOV, rcsRendering3, drawTexture3);
 
+                // Store RCS Matrix
+                RCSMatrix = rcsMatrix;
             }
             else
             {
+                RCSMatrix = null;
                 // revert presentation (only if outside editor and thus vessel is a real vessel)
                 if (HighLogic.LoadedSceneIsFlight)
                 {
@@ -794,9 +845,9 @@ namespace BDArmory.Radar
             using (List<Part>.Enumerator parts = (HighLogic.LoadedSceneIsEditor ? EditorLogic.fetch.ship.Parts.GetEnumerator() : v.parts.GetEnumerator()))
                 while (parts.MoveNext())
                 {
+                    if (parts.Current.GetComponent<KerbalEVA>()) continue;
                     HitpointTracker a = parts.Current.GetComponent<HitpointTracker>();
                     FlagDecal flag = parts.Current.GetComponent<FlagDecal>();
-                    if (parts.Current.GetComponent<KerbalEVA>()) continue;
                     if (flag != null)
                     {
                         if (!flag.flagDisplayed)
@@ -1167,7 +1218,7 @@ namespace BDArmory.Radar
                 radarCam.fieldOfView = Mathf.Atan(vesselbounds.size.magnitude / distanceToShip) * 180 / Mathf.PI;
             else
                 radarCam.fieldOfView = radarFOV;
-            // setup rendertexture            
+            // setup rendertexture
 
             /////////////////
             Color StealthAdjust;
@@ -1448,18 +1499,39 @@ namespace BDArmory.Radar
             return modifiedSignature / signature;
         }
 
-        private static float CalculateRadarNotchingModifier(Vector3 position, Vector3 vesselposition, Vector3 vesselsrfvel, FloatCurve radarRangeGate, FloatCurve radarVelocityGate,
+        private static float CalculateRadarNotchingModifier(Vector3 position, Vector3 vesselposition, Vector3 vesselsrfvel,
+            FloatCurve radarRangeGate, FloatCurve radarVelocityGate,
             float radarMaxVelocityGate, float radarMaxRangeGate, float radarMinVelocityGate, float radarMinRangeGate,
-            float terrainRange, float targetRange, float targetAlt, out float notchVMod, out float notchRMod)
+            FloatCurve radarGlintCurve, float radarGlintMult,
+            float terrainRange, float targetRange, float targetAlt, out float notchVMod, out float notchRMod, out float glintMod)
         {
             terrainRange -= targetRange;
 
-            terrainRange = BDAMath.Sqrt(0.25f * terrainRange * terrainRange + 0.75f * targetAlt * targetAlt);
-
-            //terrainRange *= 0.001f; // m to km
+            // If we allow radars to see through water via BDArmorySettings.CHECK_WATER_TERRAIN, then we'll get < terrain ranges
+            if (terrainRange > 0)
+            {
+                // In cases where terrainRange > targetAlt, we use a weighted average to bring down the terrainRange
+                if (terrainRange > targetAlt)
+                {
+                    terrainRange = BDAMath.Sqrt(0.25f * terrainRange * terrainRange + 0.75f * targetAlt * targetAlt);
+                }
+            }
+            else
+            {
+                // When using BDArmorySettings.CHECK_WATER_TERRAIN, we just use the full notch mult if the target is being seen through water
+                terrainRange = 0;
+            }
 
             notchVMod = 0f;
             notchRMod = 0f;
+            if (radarGlintMult < 0 || radarGlintCurve.minTime == float.MaxValue || terrainRange > radarGlintCurve.maxTime)
+            {
+                glintMod = radarGlintMult;
+            }
+            else
+            {
+                glintMod = radarGlintMult * radarGlintCurve.Evaluate(terrainRange);
+            }
 
             if (radarRangeGate.minTime == float.MaxValue || radarVelocityGate.minTime == float.MaxValue)
                 return 1f;
@@ -1511,14 +1583,17 @@ namespace BDArmory.Radar
             return SCR;
         }
 
-        private static bool RadarTerrainNotchingCheck(bool isNotSonar, Vector3 position, FloatCurve radarRangeGate, FloatCurve radarVelocityGate,
+        private static bool RadarTerrainNotchingCheck(bool isNotSonar, Vector3 position,
+            FloatCurve radarRangeGate, FloatCurve radarVelocityGate,
             float radarMaxVelocityGate, float radarMaxRangeGate, float radarMinVelocityGate, float radarMinRangeGate,
+            FloatCurve radarGlintCurve, float radarGlintMult,
             Vessel radarVessel, Vessel targetVessel, Vector3 targetPosition, float distance, out float terrainR, out float terrainAngle,
-            out float notchMultiplier, out float notchVMod, out float notchRMod, bool isMissile = false)
+            out float notchMultiplier, out float notchVMod, out float notchRMod, out float glintMod, bool isMissile = false)
         {
             // NOTE: Distance here HAS to be given in km for radars and m for missiles, why? because radar FloatCurves are in km and missile FloatCurves are in m
             notchVMod = 0f;
             notchRMod = 0f;
+            glintMod = radarGlintMult;
             notchMultiplier = 1f;
             terrainR = 0f;
             terrainAngle = 90f;
@@ -1533,20 +1608,26 @@ namespace BDArmory.Radar
                     if (TerrainCheck(position, targetPosition, FlightGlobals.currentMainBody, distance + radarMaxRangeGate, out terrainR, out terrainAngle, true))
                         return false;
                     notchMultiplier = CalculateRadarNotchingModifier(position, targetVessel.CoM, targetVessel.srf_velocity,
-                        radarRangeGate, radarVelocityGate, radarMaxVelocityGate, radarMaxRangeGate, radarMinVelocityGate, radarMinRangeGate,
-                         terrainR, distance, (float)targetVessel.radarAltitude, out notchVMod, out notchRMod);
+                        radarRangeGate, radarVelocityGate,
+                        radarMaxVelocityGate, radarMaxRangeGate, radarMinVelocityGate, radarMinRangeGate,
+                        radarGlintCurve, radarGlintMult,
+                        terrainR, distance, (float)targetVessel.radarAltitude, out notchVMod, out notchRMod, out glintMod);
                 }
                 else
                 {
                     if (targetVessel.Splashed)
                     {
-                        if (TerrainCheck(position, targetPosition + targetVessel.upAxis * (targetVessel.altitude < 0f ? -targetVessel.altitude + 2f : 0f), FlightGlobals.currentMainBody, !isMissile && BDArmorySettings.RADAR_ALLOW_SURFACE_WARFARE && surfaceTarget && (radarVessel.Landed || radarVessel.Splashed)))
+                        if (TerrainCheck(position, targetPosition + targetVessel.upAxis * ((targetVessel.altitude < 0.0 && targetVessel.altitude > -20.0) ? (-targetVessel.altitude + 2.0) : 0.0), FlightGlobals.currentMainBody, !isMissile && BDArmorySettings.RADAR_ALLOW_SURFACE_WARFARE && surfaceTarget && (radarVessel.Landed || radarVessel.Splashed)))
                             return false;
                     }
                     else
                     {
                         if (TerrainCheck(position, targetPosition, FlightGlobals.currentMainBody, !isMissile && BDArmorySettings.RADAR_ALLOW_SURFACE_WARFARE && surfaceTarget && (radarVessel.Landed || radarVessel.Splashed)))
                             return false;
+                    }
+                    if (radarGlintMult > 0 && radarGlintCurve.minTime != float.MaxValue && targetVessel.altitude < radarGlintCurve.maxTime)
+                    {
+                        glintMod *= radarGlintCurve.Evaluate((float)targetVessel.altitude);
                     }
                 }
             }
@@ -1557,6 +1638,160 @@ namespace BDArmory.Radar
             }
 
             return true;
+        }
+
+        public static bool ScanRadarTarget(ModuleRadarSensorBase sensor, Vector3 position, float selfNoise, Vessel target, Vector3 vectorToTarget, float distance, out float notchVMod, out float notchRMod, out float glintMod, out float signature, out TargetInfo ti)
+        {
+            float terrainR; // = float.MaxValue;
+            float terrainAngle; // = 90f;
+            float notchMultiplier; //= 1f;
+            notchVMod = 0f;
+            notchRMod = 0f;
+            glintMod = 1f;
+
+            // get vessel's radar signature
+            ti = GetVesselRadarSignature(target);
+            signature = 1;
+            // See comment in RadarUpdateScanBoresight for more info about this
+            if (ti.Vessel == null)
+                return false;
+
+            Vector3 directionToTarget = vectorToTarget / distance;
+
+            if (!RadarTerrainNotchingCheck(sensor.sonarMode == ModuleRadar.SonarModes.None, position,
+                sensor.radarRangeGate, sensor.radarVelocityGate,
+                sensor.radarMaxVelocityGate, sensor.radarMaxRangeGate, sensor.radarMinVelocityGate, sensor.radarMinRangeGate,
+                sensor.radarGlintCurve, sensor.radarGlintMult,
+                sensor.vessel, target, target.CoM, distance,
+                out terrainR, out terrainAngle, out notchMultiplier, out notchVMod, out notchRMod, out glintMod))
+                return false;
+
+            if (sensor.sonarMode != ModuleRadar.SonarModes.passive)    //radar or active soanr
+            {
+                signature = BDArmorySettings.ASPECTED_RCS ? GetVesselRadarSignatureAtAspect(ti, position, distance) : ti.radarModifiedSignature;
+                signature *= GetRadarGroundClutterModifier(sensor.radarGroundClutterFactor, position, directionToTarget, ti);
+                if (sensor.sonarMode == ModuleRadar.SonarModes.Active && sensor.vessel.Splashed && target.Splashed) signature *= GetVesselBubbleFactor(position, target);
+
+                if (sensor.radarCanNotch)
+                    signature *= notchMultiplier;
+            }
+            else //passive sonar
+            {
+                signature = BDATargetManager.GetVesselAcousticSignature(target, position).Item1 - selfNoise;
+            }
+            //do not multiply chaff factor here
+
+            return true;
+        }
+
+        /// <summary>
+        /// Main scanning and locking method called from ModuleRadar.
+        /// scanning both for omnidirectional and boresight scans.
+        /// Uses detectionCurve OR locktrackCurve for rcs evaluation, depending on wether modeTryLock is true or false.
+        /// </summary>
+        /// <param name="modeTryLock">true: track/lock target; false: scan only</param>
+        /// <param name="dataArray">relevant only for modeTryLock=true</param>
+        /// <param name="dataPersistTime">optional, relevant only for modeTryLock=true</param>
+        /// <returns></returns>
+        public static void ExternalSensorScan(MissileFire myWpnManager, float directionAngle, float elevationAngle, float azFov, float elFov, ModuleExternalSensor externalSensor, float dataPersistTime = 0f)
+        {
+            Vector3 position = externalSensor.currPosition;
+            Vector3 forwardVector = externalSensor.currForward;
+            Vector3 upVector = externalSensor.currUp;
+            Vector3 rightVector = externalSensor.currRight;
+            //Vector3 lookDirection = Quaternion.AngleAxis(directionAngle, upVector) * forwardVector;
+            float selfNoise = 0;
+
+            // fov is cone width, so we halve it
+            azFov *= 0.5f;
+            elFov *= 0.5f;
+
+            // Correct for omnidirectional radars
+            if (directionAngle > 180f)
+                directionAngle -= 360f;
+
+            // guard clauses
+            if (!myWpnManager || !myWpnManager.vessel || !externalSensor) return;
+
+            // Get self noise
+            if (externalSensor.sonarMode == ModuleRadar.SonarModes.passive && externalSensor.vessel.Velocity().sqrMagnitude > 1f)
+            {
+                selfNoise = BDATargetManager.GetVesselAcousticSignature(externalSensor.vessel, position).Item1 / 3;
+            }
+
+            Vessel radarVessel = externalSensor.vessel;
+
+            if (BDArmorySettings.DEBUG_RADAR)
+            {
+                Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateScanLock}}] Vessel: {radarVessel.vesselName} with UUID: {radarVessel.id}, {(externalSensor.sonarMode == ModuleRadar.SonarModes.None ? "Radar" : "Sonar")}: {externalSensor.name}, scanning az/el: {directionAngle}/{elevationAngle} with az/el FoV: {azFov}/{elFov}.");
+            }
+
+            using (var loadedvessels = BDATargetManager.LoadedVessels.GetEnumerator())
+                while (loadedvessels.MoveNext())
+                {
+                    // ignore null, unloaded and self
+                    if (loadedvessels.Current == null || loadedvessels.Current.packed || !loadedvessels.Current.loaded || !loadedvessels.Current.isActiveAndEnabled) continue;
+                    if (loadedvessels.Current == myWpnManager.vessel) continue;
+
+                    Vector3 vectorToTarget = loadedvessels.Current.CoM - position;
+                    float distance = vectorToTarget.sqrMagnitude;
+
+                    // ignore too close ones
+                    if (distance < RADAR_IGNORE_DISTANCE_SQR)
+                        continue;
+                    if (loadedvessels.Current.IsUnderwater() && externalSensor.sonarMode == ModuleRadar.SonarModes.None) //don't detect underwater targets with radar
+                        continue;
+                    if (!loadedvessels.Current.Splashed && externalSensor.sonarMode != ModuleRadar.SonarModes.None) //don't detect sonar targets when out of water
+                        continue;
+
+                    // evaluate range
+                    //TODO: Performance! better if we could switch to sqrMagnitude...
+                    distance = BDAMath.Sqrt(distance);
+
+                    // Get azimuth and elevation relative to the target
+                    //VectorUtils.GetAzimuthElevation(vectorToTarget, forwardVector, upVector, out float targetAz, out float targetEl);
+                    float targetAz = VectorUtils.GetAngleOnPlane(vectorToTarget, forwardVector, rightVector);
+                    float targetEl = VectorUtils.GetElevation(vectorToTarget, upVector, distance);
+
+                    // Since azimuth can go all the way around, if we get a
+                    // reflex angle, get the conjugate.
+                    float azDiff = Mathf.Abs(targetAz - directionAngle);
+                    if (azDiff > 180f)
+                        azDiff = 360f - azDiff;
+
+                    if (BDArmorySettings.DEBUG_RADAR) Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateScanLock}}] Processing Target: {loadedvessels.Current.name} with UUID: {loadedvessels.Current.id} at distance: {distance}m; targetAz: {targetAz}, diff: {azDiff}/{azFov}, targetEL: {targetEl}, diff: {Mathf.Abs(targetEl - elevationAngle)}/{elFov}");
+
+                    if (azDiff < azFov && Mathf.Abs(targetEl - elevationAngle) < elFov)
+                    {
+                        if (!ScanRadarTarget(externalSensor, position, selfNoise, loadedvessels.Current, vectorToTarget, distance, out float notchVMod, out float notchRMod, out float glintMod, out float signature, out TargetInfo ti))
+                            continue;
+
+                        distance *= 0.001f; // Need to convert from m to km because of radar FloatCurves...
+
+                        BDATargetManager.ClearRadarReport(loadedvessels.Current, myWpnManager);
+
+                        //evaluate if we can detect such a signature at that range
+                        if (RadarCanDetect(externalSensor, signature, distance))
+                        {
+                            if (BDArmorySettings.DEBUG_RADAR) Debug.Log($"[BDArmory.RadarUtils] Target: {loadedvessels.Current.name} passed detection checks!");
+
+                            // detected by radar
+                            if (myWpnManager != null)
+                            {
+                                BDATargetManager.ReportVessel(loadedvessels.Current, myWpnManager, true);
+                            }
+
+                            // report scanned targets only
+                            externalSensor.ReceiveContactData(new TargetSignatureData(loadedvessels.Current, signature, _range: 1000f * distance, _notchVMod: notchVMod, _notchRMod: notchRMod, _glintMod: glintMod), false);
+                        }
+                        if (externalSensor.sonarMode != ModuleRadar.SonarModes.passive)
+                        {
+                            //  our radar ping can be received at a higher range than we can detect, according to RWR range ping factor:
+                            if (distance < externalSensor.radarMaxDistanceDetect * RWR_PING_RANGE_FACTOR)
+                                RadarWarningReceiver.PingRWR(loadedvessels.Current, position, externalSensor.rwrType, externalSensor.signalPersistTimeForRwr, radarVessel);
+                        }
+                    }
+                }
         }
 
         /// <summary>
@@ -1599,16 +1834,21 @@ namespace BDArmory.Radar
 
                     if (angle < fov)
                     {
-                        float terrainR = 0f, terrainAngle = 0f;
-                        float notchMultiplier = 1f;
-                        float notchVMod = 0f;
-                        float notchRMod = 0f;
+                        float terrainR; // = float.MaxValue;
+                        float terrainAngle; // = 90f;
+                        float notchMultiplier; // = 1f;
+                        float notchVMod; // = 0f;
+                        float notchRMod; // = 0f;
+                        float glintMod; // = 1f;
 
                         // evaluate range
 
-                        if (!RadarTerrainNotchingCheck(radar.sonarMode == ModuleRadar.SonarModes.None, ray.origin, radar.radarRangeGate, radar.radarVelocityGate,
-                            radar.radarMaxVelocityGate, radar.radarMaxRangeGate, radar.radarMinVelocityGate, radar.radarMinRangeGate, radar.vessel,
-                            loadedvessels.Current, loadedvessels.Current.CoM, distance, out terrainR, out terrainAngle, out notchMultiplier, out notchVMod, out notchRMod))
+                        if (!RadarTerrainNotchingCheck(radar.sonarMode == ModuleRadar.SonarModes.None, ray.origin,
+                            radar.radarRangeGate, radar.radarVelocityGate,
+                            radar.radarMaxVelocityGate, radar.radarMaxRangeGate, radar.radarMinVelocityGate, radar.radarMinRangeGate,
+                            radar.radarGlintCurve, radar.radarGlintMult,
+                            radar.vessel, loadedvessels.Current, loadedvessels.Current.CoM, distance,
+                            out terrainR, out terrainAngle, out notchMultiplier, out notchVMod, out notchRMod, out glintMod))
                             continue;
 
                         // get vessel's radar signature
@@ -1655,8 +1895,7 @@ namespace BDArmory.Radar
 
                             if (dataIndex < dataArray.Length)
                             {
-                                dataArray[dataIndex] = new TargetSignatureData(loadedvessels.Current, signature, _range: distance);
-                                dataArray[dataIndex].lockedByRadar = radar;
+                                dataArray[dataIndex] = new TargetSignatureData(loadedvessels.Current, signature, _range: distance, _notchVMod: notchVMod, _notchRMod: notchRMod, _glintMod: glintMod, _lockedByRadar: radar);
                                 dataIndex++;
                                 hasLocked = true;
                             }
@@ -1691,10 +1930,14 @@ namespace BDArmory.Radar
                 dataArray[0] = TargetSignatureData.noTarget;
                 return dataIndex;
             }
-
+            if (!missile.vessel.Splashed && missile.GetWeaponClass() == WeaponClasses.SLW || missile.vessel.IsUnderwater() && missile.GetWeaponClass() != WeaponClasses.SLW) //that torpedo sonar is going to be really effective up in the air...
+            {
+                dataArray[0] = TargetSignatureData.noTarget;
+                return dataIndex;
+            }
             if (BDArmorySettings.DEBUG_RADAR)
             {
-                Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateMissileLock}}] Missile: {missile.shortName} beginning scan with FoV: {fov}.");
+                Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateMissileLock}}] Missile: {missile.shortName} with UUID: {missile.vessel.id} beginning scan with FoV: {fov}. pingRWR? {pingRWR}");
             }
 
             // fov gives cone width, so halve it
@@ -1724,7 +1967,7 @@ namespace BDArmory.Radar
 
                     if (BDArmorySettings.DEBUG_RADAR)
                     {
-                        Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateMissileLock}}] Processing Target: {loadedvessels.Current.name} at distance: {distance}m and angle: {angle}/{fov}");
+                        Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateMissileLock}}] Processing Target: {loadedvessels.Current.name} with UUID: {loadedvessels.Current.id} at distance: {distance}m and angle: {angle}/{fov}");
                     }
 
                     // No targets behind the seeker's view! Note maybe this should change,
@@ -1740,29 +1983,45 @@ namespace BDArmory.Radar
                     // all missile radar FloatCurves being in m, not km. Unfortunately as this convention
                     // began in legacy code, not much we can do about it!
 
-                    float terrainR = float.MaxValue;
-                    float terrainAngle = 90f;
-                    float notchMultiplier = 1f;
-                    float notchVMod = 0f;
-                    float notchRMod = 0f;
+                    float terrainR; // = float.MaxValue;
+                    float terrainAngle; // = 90f;
+                    float notchMultiplier; // = 1f;
+                    float notchVMod; // = 0f;
+                    float notchRMod; // = 0f;
+                    float glintMod; // = 1f;
 
-                    if (!RadarTerrainNotchingCheck(missile.GetWeaponClass() != WeaponClasses.SLW, ray.origin, missile.activeRadarRangeGate, missile.activeRadarVelocityGate,
-                        missile.activeRadarVelocityFilter, missile.activeRadarRangeFilter, missile.activeRadarVelocityGate.minTime, missile.activeRadarRangeGate.minTime, missile.vessel,
-                        loadedvessels.Current, loadedvessels.Current.CoM, distance, out terrainR, out terrainAngle, out notchMultiplier, out notchVMod, out notchRMod, true))
+                    if (!RadarTerrainNotchingCheck(missile.GetWeaponClass() != WeaponClasses.SLW, ray.origin,
+                        missile.activeRadarRangeGate, missile.activeRadarVelocityGate,
+                        missile.activeRadarVelocityFilter, missile.activeRadarRangeFilter, missile.activeRadarVelocityGate.minTime, missile.activeRadarRangeGate.minTime,
+                        missile.activeRadarGlintCurve, missile.activeRadarGlintMult,
+                        missile.vessel, loadedvessels.Current, loadedvessels.Current.CoM, distance,
+                        out terrainR, out terrainAngle, out notchMultiplier, out notchVMod, out notchRMod, out glintMod, true))
+                    {
+                        if (BDArmorySettings.DEBUG_RADAR)
+                        {
+                            Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateMissileLock}}] Target rejected due to terrain!");
+                        }
                         continue;
+                    }
 
                     // get vessel's radar signature
                     TargetInfo ti = GetVesselRadarSignature(loadedvessels.Current);
                     float signature = 10f;
                     // See comment in RadarUpdateScanBoresight for more info about this.
-                    if (ti.Vessel == null) continue;
+                    if (ti.Vessel == null)
+                    {
+                        if (BDArmorySettings.DEBUG_RADAR)
+                        {
+                            Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateMissileLock}}] Target rejected due to missile vessel in TargetInfo!");
+                        }
+                        continue; 
+                    }
 
                     if (ti != null)
                     {
                         signature = (BDArmorySettings.ASPECTED_RCS) ? GetVesselRadarSignatureAtAspect(ti, ray.origin, distance) : ti.radarModifiedSignature;
                         // no ground clutter modifier for missiles
                         signature *= ti.radarLockbreakFactor;    //multiply lockbreak factor from active ecm
-
                     }                                                                 //do not multiply chaff factor here
                     signature *= GetStandoffJammingModifier(missile.vessel, missile.Team, ray.origin, loadedvessels.Current, signature);
                     if (missile.GetWeaponClass() == WeaponClasses.SLW) signature *= GetVesselBubbleFactor(missile.transform.position, loadedvessels.Current);
@@ -1791,18 +2050,32 @@ namespace BDArmory.Radar
                             if (dataIndex < dataArray.Length)
                             {
                                 // detected by radar
-                                dataArray[dataIndex] = new TargetSignatureData(loadedvessels.Current, signature, _notchVMod: notchVMod, _notchRMod: notchRMod, _range: distance);
+                                dataArray[dataIndex] = new TargetSignatureData(loadedvessels.Current, signature, _notchVMod: notchVMod, _notchRMod: notchRMod, _range: distance, _glintMod: glintMod);
                                 dataIndex++;
                             }
+                        }
+                        else
+                        {
+                            if (BDArmorySettings.DEBUG_RADAR)
+                            {
+                                Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateMissileLock}}] Target rejected due to failing sig check! signature: {signature}/{minDetectSig}, SCRcheck: {SCRcheck}{(SCRcheck ? $", baseSignature: {baseSignature}/{minDetectSig}, SCR: {GetRadarNotchingSCR(baseSignature, fov, distance * 0.001f, terrainR, terrainAngle)}/{missile.activeRadarMinTrackSCR}" : "")}");
+                            }
+                        }
+                    }
+                    else
+                    {
+                        if (BDArmorySettings.DEBUG_RADAR)
+                        {
+                            Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateMissileLock}}] Target rejected, out of range!");
                         }
                     }
 
                     //  our radar ping can be received at a higher range than we can detect, according to RWR range ping factor:
                     if (pingRWR && distance < missile.activeRadarRange * RWR_PING_RANGE_FACTOR)
                     {
-                        if (missile.GetWeaponClass() == WeaponClasses.SLW)
-                            RadarWarningReceiver.PingRWR(loadedvessels.Current, ray.origin, RadarWarningReceiver.RWRThreatTypes.TorpedoLock, ACTIVE_MISSILE_PING_PERSIST_TIME, missile.vessel);
-                        else
+                        if (missile.GetWeaponClass() == WeaponClasses.SLW && missile.vessel.altitude < 0)
+                                RadarWarningReceiver.PingRWR(loadedvessels.Current, ray.origin, RadarWarningReceiver.RWRThreatTypes.TorpedoLock, ACTIVE_MISSILE_PING_PERSIST_TIME, missile.vessel);
+                        else if (missile.GetWeaponClass() != WeaponClasses.SLW && missile.vessel.altitude > 0) //if for whatever reason someone is trying to fire AMRAAMS underwater...
                             RadarWarningReceiver.PingRWR(loadedvessels.Current, ray.origin, RadarWarningReceiver.RWRThreatTypes.MissileLock, ACTIVE_MISSILE_PING_PERSIST_TIME, missile.vessel);
                     }
                 }
@@ -1847,16 +2120,26 @@ namespace BDArmory.Radar
             // guard clauses
             if (!myWpnManager || !myWpnManager.vessel || !radar)
                 return false;
-            if (radar.sonarMode == ModuleRadar.SonarModes.passive)
+            Vessel radarVessel = radar.vessel;
+            float radarAlt = FlightGlobals.getAltitudeAtPos(position);
+            if (radar.sonarMode != ModuleRadar.SonarModes.None && radarAlt > 0 ||
+                radar.sonarMode == ModuleRadar.SonarModes.None && radarAlt < -10)
+            {
+                if (BDArmorySettings.DEBUG_RADAR)
+                {
+                    Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateScanLock}}] Vessel: {radarVessel.vesselName} with UUID: {radarVessel.id}, {(radar.sonarMode == ModuleRadar.SonarModes.None ? "Radar" : "Sonar")}: {radar.name}, not in operating medium, aborting!");
+                }
+                return false; //sonar in air/radar underwater
+            }
+
+            if (radar.sonarMode == ModuleRadar.SonarModes.passive && radar.vessel.horizontalSrfSpeed > 1)
             {
                 selfNoise = BDATargetManager.GetVesselAcousticSignature(radar.vessel, position).Item1 / 3;
             }
 
-            Vessel radarVessel = radar.vessel;
-
             if (BDArmorySettings.DEBUG_RADAR)
             {
-                Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateScanLock}}] Vessel: {radarVessel.name}, {(radar.sonarMode == ModuleRadar.SonarModes.None ? "Radar" : "Sonar")}: {radar.name}, scanning az/el: {directionAngle}/{elevationAngle} with az/el FoV: {azFov}/{elFov}.");
+                Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateScanLock}}] Vessel: {radarVessel.vesselName} with UUID: {radarVessel.id}, {(radar.sonarMode == ModuleRadar.SonarModes.None ? "Radar" : "Sonar")}: {radar.name}, scanning az/el: {directionAngle}/{elevationAngle} with az/el FoV: {azFov}/{elFov}.");
             }
 
             using (var loadedvessels = BDATargetManager.LoadedVessels.GetEnumerator())
@@ -1896,40 +2179,12 @@ namespace BDArmory.Radar
                     if (azDiff > 180f)
                         azDiff = 360f - azDiff;
 
-                    if (BDArmorySettings.DEBUG_RADAR) Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateScanLock}}] Processing Target: {loadedvessels.Current.name} at distance: {distance}m; targetAz: {targetAz}, diff: {azDiff}/{azFov}, targetEL: {targetEl}, diff: {Mathf.Abs(targetEl - elevationAngle)}/{elFov}");
+                    if (BDArmorySettings.DEBUG_RADAR) Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateScanLock}}] Processing Target: {loadedvessels.Current.name} with UUID: {loadedvessels.Current.id} at distance: {distance}m; targetAz: {targetAz}, diff: {azDiff}/{azFov}, targetEL: {targetEl}, diff: {Mathf.Abs(targetEl - elevationAngle)}/{elFov}");
 
                     if (azDiff < azFov && Mathf.Abs(targetEl - elevationAngle) < elFov)
                     {
-                        float terrainR = 0f, terrainAngle = 0f;
-                        float notchMultiplier = 1f;
-                        float notchVMod = 0f;
-                        float notchRMod = 0f;
-
-                        Vector3 directionToTarget = vectorToTarget / distance;
-                        
-                        if (!RadarTerrainNotchingCheck(radar.sonarMode == ModuleRadar.SonarModes.None, position, radar.radarRangeGate, radar.radarVelocityGate,
-                            radar.radarMaxVelocityGate, radar.radarMaxRangeGate, radar.radarMinVelocityGate, radar.radarMinRangeGate, radar.vessel,
-                            loadedvessels.Current, loadedvessels.Current.CoM, distance, out terrainR, out terrainAngle, out notchMultiplier, out notchVMod, out notchRMod))
+                        if (!ScanRadarTarget(radar, position, selfNoise, loadedvessels.Current, vectorToTarget, distance, out float notchVMod, out float notchRMod, out float glintMod, out float signature, out TargetInfo ti))
                             continue;
-
-                        // get vessel's radar signature
-                        TargetInfo ti = GetVesselRadarSignature(loadedvessels.Current);
-                        float signature = 1;
-                        // See comment in RadarUpdateScanBoresight for more info about this
-                        if (ti.Vessel == null)
-                            continue;
-                        if (radar.sonarMode != ModuleRadar.SonarModes.passive)    //radar or active soanr
-                        {
-                            signature = BDArmorySettings.ASPECTED_RCS ? GetVesselRadarSignatureAtAspect(ti, position, distance) : ti.radarModifiedSignature;
-                            signature *= GetRadarGroundClutterModifier(radar.radarGroundClutterFactor, position, directionToTarget, ti);
-                            if (radar.sonarMode == ModuleRadar.SonarModes.Active && radar.vessel.Splashed && loadedvessels.Current.Splashed) signature *= GetVesselBubbleFactor(position, loadedvessels.Current);
-
-                            if (radar.radarCanNotch)
-                                signature *= notchMultiplier;
-                        }
-                        else //passive sonar
-                            signature = BDATargetManager.GetVesselAcousticSignature(loadedvessels.Current, position).Item1 - selfNoise;
-                        //do not multiply chaff factor here
 
                         distance *= 0.001f; // Need to convert from m to km because of radar FloatCurves...
 
@@ -1971,8 +2226,7 @@ namespace BDArmory.Radar
                                         Array.Resize(ref dataArray, BDATargetManager.LoadedVessels.Count);
                                     }
 
-                                    dataArray[dataIndex] = new TargetSignatureData(loadedvessels.Current, signature, _notchVMod: notchVMod, _notchRMod: notchRMod, _range: 1000f * distance);
-                                    dataArray[dataIndex].lockedByRadar = radar;
+                                    dataArray[dataIndex] = new TargetSignatureData(loadedvessels.Current, signature, _notchVMod: notchVMod, _notchRMod: notchRMod, _range: 1000f * distance, _glintMod: glintMod, _lockedByRadar: radar);
                                     dataIndex++;
                                     hasLocked = true;
                                 }
@@ -1998,7 +2252,7 @@ namespace BDArmory.Radar
                                 }
 
                                 // report scanned targets only
-                                radar.ReceiveContactData(new TargetSignatureData(loadedvessels.Current, signature, _range: 1000f * distance), false);
+                                radar.ReceiveContactData(new TargetSignatureData(loadedvessels.Current, signature, _range: 1000f * distance, _notchVMod: notchVMod, _notchRMod: notchRMod, _glintMod: glintMod), false);
                             }
                             if (radar.sonarMode != ModuleRadar.SonarModes.passive)
                             {
@@ -2034,7 +2288,7 @@ namespace BDArmory.Radar
 
             if (BDArmorySettings.DEBUG_RADAR)
             {
-                Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateLockTrack}}] {(radar.sonarMode == ModuleRadar.SonarModes.None ? "Radar" : "Sonar")}: {radar.name}, checking target: {(lockedVessel ? lockedVessel.name : "null")}.");
+                Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateLockTrack}}] {(radar.sonarMode == ModuleRadar.SonarModes.None ? "Radar" : "Sonar")}: {radar.name} with UUID: {radar.vessel.id}, checking target: {(lockedVessel ? lockedVessel.vesselName : "null")} with UUID: {(lockedVessel ? lockedVessel.id : "null")}.");
             }
 
             // first: re-acquire lock if temporarily lost
@@ -2077,7 +2331,7 @@ namespace BDArmory.Radar
 
                 if (BDArmorySettings.DEBUG_RADAR)
                 {
-                    Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateLockTrack}}] Selected Target: {(lockedVessel ? lockedVessel.name : "null")} at distance: {distance}m for re-acquisition.");
+                    Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateLockTrack}}] Selected Target: {(lockedVessel ? lockedVessel.vesselName : "null")} with UUID: {(lockedVessel ? lockedVessel.id : "null")} at distance: {distance}m for re-acquisition.");
                 }
             }
             else
@@ -2094,28 +2348,43 @@ namespace BDArmory.Radar
             {
                 // Check within FoV
                 if (!radar.CheckFOVDir(directionToTarget))
+                {
+                    //if (BDArmorySettings.DEBUG_RADAR)
+                    //    Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateLockTrack}}] Failed FoV Check!");
                     return false;
+                }
 
                 // evaluate range
                 //TODO: Performance! better if we could switch to sqrMagnitude...
 
-                float notchMultiplier = 1f;
-                float notchVMod = 0f;
-                float notchRMod = 0f;
+                float terrainR; // = float.MaxValue;
+                float terrainAngle; // = 90f;
+                float notchMultiplier; // = 1f;
+                float notchVMod; // = 0f;
+                float notchRMod; // = 0f;
+                float glintMod; // = 1f;
 
-                float terrainR = float.MaxValue;
-                float terrainAngle = 90f;
-
-                if (!RadarTerrainNotchingCheck(radar.sonarMode == ModuleRadar.SonarModes.None, ray.origin, radar.radarRangeGate, radar.radarVelocityGate,
-                            radar.radarMaxVelocityGate, radar.radarMaxRangeGate, radar.radarMinVelocityGate, radar.radarMinRangeGate, radar.vessel,
-                            lockedVessel, lockedVessel.CoM, distance, out terrainR, out terrainAngle, out notchMultiplier, out notchVMod, out notchRMod))
+                if (!RadarTerrainNotchingCheck(radar.sonarMode == ModuleRadar.SonarModes.None, ray.origin,
+                            radar.radarRangeGate, radar.radarVelocityGate,
+                            radar.radarMaxVelocityGate, radar.radarMaxRangeGate, radar.radarMinVelocityGate, radar.radarMinRangeGate,
+                            radar.radarGlintCurve, radar.radarGlintMult,
+                            radar.vessel, lockedVessel, lockedVessel.CoM, distance,
+                            out terrainR, out terrainAngle, out notchMultiplier, out notchVMod, out notchRMod, out glintMod))
+                {
+                    //if (BDArmorySettings.DEBUG_RADAR)
+                    //    Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateLockTrack}}] Failed terrain check!");
                     return false;
+                }
 
                 // get vessel's radar signature
                 TargetInfo ti = GetVesselRadarSignature(lockedVessel);
                 // See comment in RadarUpdateScanBoresight for more about this
                 if (ti.Vessel == null)
+                {
+                    //if (BDArmorySettings.DEBUG_RADAR)
+                    //    Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateLockTrack}}] TargetInfo.Vessel == null!");
                     return false;
+                }
                 float signature = (BDArmorySettings.ASPECTED_RCS) ? GetVesselRadarSignatureAtAspect(ti, ray.origin, distance) : ti.radarModifiedSignature;
                 signature *= GetRadarGroundClutterModifier(radar.radarGroundClutterFactor, ray.origin, directionToTarget, ti);
                 signature *= ti.radarLockbreakFactor;    //multiply lockbreak factor from active ecm
@@ -2124,7 +2393,7 @@ namespace BDArmory.Radar
                 //do not multiply chaff factor here
 
                 float baseSignature = signature; // Kept for notching
-                
+
                 if (radar.radarCanNotch)
                     signature *= notchMultiplier;
 
@@ -2138,7 +2407,7 @@ namespace BDArmory.Radar
                     if ((signature >= minTrackSig) && (RadarCanDetect(radar, signature, distance)))
                     {
                         // can be tracked
-                        radar.ReceiveContactData(new TargetSignatureData(lockedVessel, signature, _notchVMod: notchVMod, _notchRMod: notchRMod, _range: 1000f * distance), locked);
+                        radar.ReceiveContactData(new TargetSignatureData(lockedVessel, signature, _notchVMod: notchVMod, _notchRMod: notchRMod, _range: 1000f * distance, _glintMod: glintMod, _lockedByRadar: locked ? radar : null), locked);
                     }
                     else
                     {
@@ -2146,13 +2415,20 @@ namespace BDArmory.Radar
                         // and the notchMultiplier < 1f, the rest of the conditions are a failsafe
                         if (BDArmorySettings.RADAR_NOTCHING && radar.radarCanNotch && (notchMultiplier < 1f) && radar.sonarMode == ModuleRadar.SonarModes.None && !(BDArmorySettings.RADAR_ALLOW_SURFACE_WARFARE && (lockedVessel.Landed || lockedVessel.Splashed) && (radar.vessel.Landed || radar.vessel.Splashed)) && radar.radarMinRangeGate != float.MaxValue && radar.radarMinVelocityGate != float.MaxValue)
                         {
-                            if (baseSignature < minTrackSig || !RadarCanDetect(radar, baseSignature, distance) || (GetRadarNotchingSCR(baseSignature, fov, distance, terrainR, terrainAngle) < radar.radarMinTrackSCR))
+                            if (baseSignature < minTrackSig || !((signature >= minTrackSig) || RadarCanDetect(radar, baseSignature, distance)) || (GetRadarNotchingSCR(baseSignature, fov, distance, terrainR, terrainAngle) < radar.radarMinTrackSCR))
+                            {
+                                //if (BDArmorySettings.DEBUG_RADAR)
+                                //    Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateLockTrack}}] Failed to track! signature/baseSignature/minTrackSig: {signature}/{baseSignature}/{minTrackSig}, canDetect: {RadarCanDetect(radar, baseSignature, distance)}, SCR / minTrackSCR: {GetRadarNotchingSCR(baseSignature, fov, distance, terrainR, terrainAngle)}/{radar.radarMinTrackSCR}");
                                 return false;
-
-                            radar.ReceiveContactData(new TargetSignatureData(lockedVessel, signature, _notchVMod: notchVMod, _notchRMod: notchRMod, _range: 1000f * distance), locked);
+                            }
+                            radar.ReceiveContactData(new TargetSignatureData(lockedVessel, signature, _notchVMod: notchVMod, _notchRMod: notchRMod, _range: 1000f * distance, _glintMod: glintMod, _lockedByRadar: locked ? radar : null), locked);
                         }
                         else
+                        {
+                            //if (BDArmorySettings.DEBUG_RADAR)
+                            //    Debug.Log($"[BDArmory.RadarUtils{{RadarUpdateLockTrack}}] Failed to track! signature/minTrackSig: {signature}/{baseSignature}/{minTrackSig}, canDetect: {RadarCanDetect(radar, baseSignature, distance)}");
                             return false;
+                        }
                     }
                 }
 
@@ -2168,101 +2444,137 @@ namespace BDArmory.Radar
                 return false;
             }
         }
+        
         /// <summary>
         /// Main scanning and locking method called from ModuleIRST.
         /// scanning both for omnidirectional and boresight scans.
+        /// NOTE: Boresight mode is chosen by setting `elFov` to <= 0!
+        /// In boresight mode, azFov is used as the overall FoV!
         /// </summary>
-        public static bool IRSTUpdateScan(MissileFire myWpnManager, float directionAngle, Transform referenceTransform, float fov, Vector3 position, ModuleIRST irst)
+        public static bool IRSTUpdateScan(MissileFire myWpnManager, float directionAngle, float elevationAngle, float azFov, float elFov, ModuleIRST irst)
         {
-            Vector3 forwardVector = referenceTransform.forward;
-            Vector3 upVector = referenceTransform.up;
-            Vector3 lookDirection = Quaternion.AngleAxis(directionAngle, upVector) * forwardVector;
+            Vector3 position = irst.currPosition;
+            Vector3 forwardVector = irst.currForward;
+            Vector3 upVector = irst.currUp;
+            Vector3 rightVector = irst.currRight;
+            //Vector3 lookDirection = Quaternion.AngleAxis(directionAngle, upVector) * forwardVector;
             TargetSignatureData finalData = TargetSignatureData.noTarget;
-            Tuple<float, Part> IRSig; //heat value
             // guard clauses
             if (!myWpnManager || !myWpnManager.vessel || !irst)
                 return false;
 
             // fov is cone width, so we use half of it
-            fov *= 0.5f;
+            azFov *= 0.5f;
+            elFov *= 0.5f;
+
+            // If elFov <= 0f we're in boresight mode
+            bool boresightMode = (elFov <= 0f);
+
+            // Correct for omnidirectional radars
+            if (directionAngle > 180f)
+                directionAngle -= 360f;
 
             using (var loadedvessels = BDATargetManager.LoadedVessels.GetEnumerator())
                 while (loadedvessels.MoveNext())
                 {
                     // ignore null, unloaded and self
-                    if (loadedvessels.Current == null || !loadedvessels.Current.loaded) continue;
-                    if (loadedvessels.Current == myWpnManager.vessel) continue;
-                    if (loadedvessels.Current.vesselType == VesselType.Debris) continue;
+                    Vessel target = loadedvessels.Current;
+                    if (target == null || !target.loaded) continue;
+                    if (target == myWpnManager.vessel) continue;
+                    if (VesselModuleRegistry.IgnoredVesselTypes.Contains(target.vesselType)) continue;
 
                     // ignore too close ones
-                    Vector3 vectorToTarget = loadedvessels.Current.CoM - position;
+                    Vector3 vectorToTarget = target.CoM - position;
                     float distance = vectorToTarget.sqrMagnitude;
                     if (distance < RADAR_IGNORE_DISTANCE_SQR)
                         continue;
 
-                    Vector3 vesselDirection = vectorToTarget.ProjectOnPlanePreNormalized(upVector);
-                    float angle = VectorUtils.Angle(vesselDirection, lookDirection);
-                    if (angle < fov)
+                    // evaluate range
+                    //TODO: Performance! better if we could switch to sqrMagnitude...
+                    distance = BDAMath.Sqrt(distance);
+
+                    if (boresightMode)
                     {
-                        // ignore when blocked by terrain
-                        /*
-                        if (TerrainCheck(referenceTransform.position, loadedvessels.Current.CoM))
+                        float angle = VectorUtils.AnglePreNormalized(vectorToTarget, forwardVector, distance, 1f);
+
+                        if (angle > azFov)
+                        {
                             continue;
-                        */
-                        if (loadedvessels.Current.Splashed)
-                        {
-                            if (loadedvessels.Current.IsUnderwater()) continue; // No underwater detection!
-                            if (TerrainCheck(position, loadedvessels.Current.CoM + loadedvessels.Current.upAxis * (loadedvessels.Current.altitude < 0f ? -loadedvessels.Current.altitude + 2f : 0f), FlightGlobals.currentMainBody))
-                                continue;
                         }
-                        else
+                    }
+                    else
+                    {
+                        // Get azimuth and elevation relative to the target
+                        //VectorUtils.GetAzimuthElevation(vectorToTarget, forwardVector, upVector, out float targetAz, out float targetEl);
+                        float targetAz = VectorUtils.GetAngleOnPlane(vectorToTarget, forwardVector, rightVector);
+                        float targetEl = VectorUtils.GetElevation(vectorToTarget, upVector, distance);
+
+                        // Since azimuth can go all the way around, if we get a
+                        // reflex angle, get the conjugate.
+                        float azDiff = Mathf.Abs(targetAz - directionAngle);
+                        if (azDiff > 180f)
+                            azDiff = 360f - azDiff;
+
+                        if (azDiff > azFov || Mathf.Abs(targetEl - elevationAngle) > elFov)
                         {
-                            if (TerrainCheck(position, loadedvessels.Current.CoM, FlightGlobals.currentMainBody))
-                                continue;
+                            continue;
                         }
+                    }
 
-                        // get vessel's heat signature
-                        TargetInfo tInfo = loadedvessels.Current.gameObject.GetComponent<TargetInfo>();
-                        if (tInfo == null)
+                    float signature = 0f;
+
+                    // get vessel's heat signature
+                    TargetInfo ti = target.gameObject.GetComponent<TargetInfo>();
+                    if (ti == null)
+                    {
+                        ti = target.gameObject.AddComponent<TargetInfo>();
+                    }
+
+                    if (target.Splashed)
+                    {
+                        if (target.IsUnderwater())
+                            continue; // No underwater detection!
+
+                        if (TerrainCheck(position, target.CoM + target.upAxis * (target.altitude < 0f ? -target.altitude + 2f : 0f), FlightGlobals.currentMainBody))
+                            continue;
+                    }
+                    else
+                    {
+                        if (TerrainCheck(position, target.CoM, FlightGlobals.currentMainBody)) 
+                            continue;
+                    }
+
+                    (signature, Part targetPart) = BDATargetManager.GetVesselHeatSignature(target, position, 1f, irst.TempSensitivityCurve);
+                    //float signature = IRSig.Item1 * (irst.boresightScan ? Mathf.Clamp01(15 / angle) : 1);
+                    //signature *= (1400 * 1400) / Mathf.Clamp((loadedvessels.Current.CoM - referenceTransform.position).sqrMagnitude, 90000, 36000000); //300 to 6000m - clamping sig past 6km; Commenting out as it makes tuning detection curves much easier
+
+                    signature *= Mathf.Clamp(VectorUtils.Angle(vectorToTarget, -irst.vessel.upAxis) / 90, 0.5f, 1.5f);
+                    //ground will mask thermal sig
+                    signature *= (GetRadarGroundClutterModifier(irst.GroundClutterFactor, position, vectorToTarget / distance, ti) * (ti.isSplashed ? 12 : 1));
+                    //cold ocean on the other hand...
+
+                    distance *= 0.001f; // Curves are in km...
+
+                    BDATargetManager.ClearRadarReport(target, myWpnManager);
+
+                    //evaluate if we can detect such a signature at that range
+                    float attenuationFactor = ((float)FlightGlobals.getAtmDensity(FlightGlobals.getStaticPressure(position), FlightGlobals.getExternalTemperature(position))) +
+                        ((float)FlightGlobals.getAtmDensity(FlightGlobals.getStaticPressure(target.CoM), FlightGlobals.getExternalTemperature(target.CoM) / 2));
+
+                    if (distance > irst.irstMinDistanceDetect && distance < (irst.irstMaxDistanceDetect * irst.atmAttenuationCurve.Evaluate(attenuationFactor)))
+                    {
+                        //evaluate if we can detect or lock such a signature at that range
+                        float minDetectSig = irst.DetectionCurve.Evaluate(distance / attenuationFactor);
+
+                        if (signature >= minDetectSig)
                         {
-                            tInfo = loadedvessels.Current.gameObject.AddComponent<TargetInfo>();
-                        }
-
-                        IRSig = BDATargetManager.GetVesselHeatSignature(loadedvessels.Current, position, 1f, irst.TempSensitivityCurve);
-                        float signature = IRSig.Item1 * (irst.boresightScan ? Mathf.Clamp01(15 / angle) : 1);
-                        //signature *= (1400 * 1400) / Mathf.Clamp((loadedvessels.Current.CoM - referenceTransform.position).sqrMagnitude, 90000, 36000000); //300 to 6000m - clamping sig past 6km; Commenting out as it makes tuning detection curves much easier
-
-                        // evaluate range
-                        distance = BDAMath.Sqrt(distance);
-
-                        signature *= Mathf.Clamp(VectorUtils.Angle(vectorToTarget, -irst.vessel.upAxis) / 90, 0.5f, 1.5f);
-                        //ground will mask thermal sig                        
-                        signature *= (GetRadarGroundClutterModifier(irst.GroundClutterFactor, position, vectorToTarget / distance, tInfo) * (tInfo.isSplashed ? 12 : 1));
-                        //cold ocean on the other hand...
-
-                        distance *= 0.001f;                                      //TODO: Performance! better if we could switch to sqrMagnitude...
-
-                        BDATargetManager.ClearRadarReport(loadedvessels.Current, myWpnManager);
-
-                        //evaluate if we can detect such a signature at that range
-                        float attenuationFactor = ((float)FlightGlobals.getAtmDensity(FlightGlobals.getStaticPressure(position), FlightGlobals.getExternalTemperature(position))) +
-                            ((float)FlightGlobals.getAtmDensity(FlightGlobals.getStaticPressure(loadedvessels.Current.CoM), FlightGlobals.getExternalTemperature(loadedvessels.Current.CoM) / 2));
-
-                        if (distance > irst.irstMinDistanceDetect && distance < (irst.irstMaxDistanceDetect * irst.atmAttenuationCurve.Evaluate(attenuationFactor)))
-                        {
-                            //evaluate if we can detect or lock such a signature at that range
-                            float minDetectSig = irst.DetectionCurve.Evaluate(distance / attenuationFactor);
-
-                            if (signature >= minDetectSig)
+                            // detected by irst
+                            if (myWpnManager != null)
                             {
-                                // detected by irst
-                                if (myWpnManager != null)
-                                {
-                                    BDATargetManager.ReportVessel(loadedvessels.Current, myWpnManager, true);
-                                }
-                                irst.ReceiveContactData(new TargetSignatureData(loadedvessels.Current, signature), signature);
-                                if (BDArmorySettings.DEBUG_RADAR) Debug.Log("[IRSTdebugging] sent data to IRST for " + loadedvessels.Current.GetName() + "'s thermalSig");
+                                BDATargetManager.ReportVessel(target, myWpnManager, true);
                             }
+                            irst.ReceiveContactData(new TargetSignatureData(target, signature), false);
+                            if (BDArmorySettings.DEBUG_RADAR) Debug.Log($"[IRSTdebugging] sent data to IRST for {target.GetName()}'s thermalSig");
                         }
                     }
                 }
@@ -2272,7 +2584,7 @@ namespace BDArmory.Radar
         /// <summary>
         /// Returns whether the radar can detect the target, including jamming effects
         /// </summary>
-        public static bool RadarCanDetect(ModuleRadar radar, float signature, float distance)
+        public static bool RadarCanDetect(ModuleRadarSensorBase radar, float signature, float distance)
         {
             bool detected = false;
             // float distance already in km
@@ -2347,11 +2659,11 @@ namespace BDArmory.Radar
             {
                 maxMWSDistance = RWR.RWRMWSRange;
                 RWR.UpdateReferenceTransform();
-                if (Time.fixedTime - RWR.TimeOfLastMWSUpdate > RWR.RWRMWSUpdateRate)
+                if (Time.time >= RWR.TimeOfNextMWSUpdate)
                 {
                     MWSAddTargets = true;
                     RWR.ResetMWSSlots();
-                    RWR.TimeOfLastMWSUpdate = Time.fixedTime;
+                    RWR.TimeOfNextMWSUpdate = Time.time + RWR.RWRMWSUpdateRate;
                 }
                 else
                     MWSAddTargets = false;
@@ -2363,6 +2675,8 @@ namespace BDArmory.Radar
             }
 
             //float maxScanDistance = Mathf.Max(maxMWSDistance, maxViewDistance);
+            myWpnManager.TargetDetection.Clear();            
+            myWpnManager.detectedTargetTimeout.Clear(); //clean out dicts of any vessels that are no longer loaded/alive; loaded/living vessels get readded below
             using (var loadedvessels = BDATargetManager.LoadedVessels.GetEnumerator())
                 while (loadedvessels.MoveNext())
                 {
@@ -2384,7 +2698,7 @@ namespace BDArmory.Radar
                     Vector3 vesselDirection = loadedvessels.Current.CoM - position;
                     Vector3 vesselProjectedDirection = (vesselDirection).ProjectOnPlanePreNormalized(upVector);
                     float vesselDistanceSqr = (vesselDirection).sqrMagnitude;
-                    
+
                     if (tInfo.isMissile)
                     {
                         // This is performed in CanSeeTarget for regular vessels
@@ -2396,11 +2710,11 @@ namespace BDArmory.Radar
                         MissileBase missileBase = tInfo.MissileBaseModule;
                         if (missileBase == null)
                         {
-                            Debug.LogWarning("[BDArmory.RadarUtils]: Supposed missile (" + loadedvessels.Current.vesselName + ") has no MissileBase!");
+                            Debug.LogWarning($"[BDArmory.RadarUtils]: Supposed missile ({loadedvessels.Current.vesselName}) has no MissileBase!");
                             tInfo.isMissile = false; // The target vessel has lost it's missile base component and should no longer count as a missile. This can happen for modular missiles that are getting destroyed.
                             continue;
                         }
-                        
+
                         if (missileBase.SourceVessel == myWpnManager.vessel) continue; // ignore missiles we've fired
                         float sightDistance = 0;
 
@@ -2441,7 +2755,7 @@ namespace BDArmory.Radar
                                 }
 
                                 // No MWS/visual detection, check RWR
-                                if ((missileBase.TargetingMode != MissileBase.TargetingModes.Radar) || // Must be radar missile
+                                if (!(missileBase.TargetingMode == MissileBase.TargetingModes.Radar || missileBase.TargetingModeTerminal == MissileBase.TargetingModes.Radar) || // Must be radar missile
                                     ((missileBase.ActiveRadar || missileBase.radarLOALSearching) && // if active radar
                                     ((missileBase.activeRadarRange * missileBase.activeRadarRange * 4f < vesselDistanceSqr) || !RWR.IsRadarMissileDetected(loadedvessels.Current))) || // Active radar must be within range and detected
                                     (!missileBase.ActiveRadar && !missileBase.vrd)) // Or if SARH, must have an active SARH track, note strictly speaking there's more nuance to be had here with regards to detection, but we want AI to know that they've been launched at
@@ -2465,7 +2779,7 @@ namespace BDArmory.Radar
                             {
                                 // We hardcode identification within 0.33 * maxViewDistance, if not
                                 // detected by MWS or indentified, passive missiles are unidentified
-                                
+
                                 // This does leave radar missiles in a weird spot where a RWR-less
                                 // vessel can tell it's a radar missile from > ID range...
                                 case MissileBase.TargetingModes.Heat:
@@ -2502,15 +2816,15 @@ namespace BDArmory.Radar
                     {
                         bool canSeeTarget = (vesselDistanceSqr < maxViewDistance * maxViewDistance &&
                             VectorUtils.Angle(vesselProjectedDirection, lookDirection) < fov &&
-                            myWpnManager.CanSeeTarget(tInfo, false, false));
+                            myWpnManager.CanSeeTarget(tInfo, false, false) == MissileFire.TargetVisibility.Visible);
 
                         MissileFire tgtMF = loadedvessels.Current.ActiveController().WM;
 
-                        if (!canSeeTarget && RWR && RWR.isEnabled)
+                        if (!canSeeTarget && RWR && RWR.rwrEnabled)
                         {
                             float maxRadarRWRRange = 0f;
                             if (tgtMF && tgtMF.vesselRadarData) maxRadarRWRRange = tgtMF.vesselRadarData.MaxRadarRange() * 2;
-                            
+
                             // Is there any possibility that we're within RWR range...
                             if (vesselDistanceSqr < maxRadarRWRRange * maxRadarRWRRange)
                             {
@@ -2579,22 +2893,22 @@ namespace BDArmory.Radar
                 Vector3 relV = missile.vessel.Velocity() - mf.vessel.Velocity();
                 bool approaching = Vector3.Dot(relV, vectorFromMissile) > 0;
                 bool teammate = false; // Missile isn't coming from teammate
-                if (missile.SourceVessel != null && missile.SourceVessel.ActiveController().WM != null)
-                    teammate = (missile.SourceVessel.ActiveController().WM.team == mf.team) && (missile.targetVessel != null ? missile.targetVessel != mf.vessel : true); // Missile is fired from teammate and not locked onto us
-                bool withinRadarFOV = (missile.TargetingMode == MissileBase.TargetingModes.Radar && !teammate) ?
-                    (VectorUtils.Angle(missile.GetForwardTransform(), vectorFromMissile) <= Mathf.Clamp(missile.lockedSensorFOV * 0.5f + missile.maxOffBoresight, 20f, 75f)) : false;
+                MissileFire missileController;
+                if (missile.SourceVessel != null && (missileController = missile.SourceVessel.ActiveController().WM) != null)
+                    teammate = (missileController.team == mf.team) && (missile.targetVessel != null ? (missile.targetVessel.Vessel != mf.vessel) : true); // Missile is fired from teammate and not locked onto us
                 var missileBlastRadiusSqr = teammate ? mf.vessel.GetRadius() : 3f * Mathf.Max(missile.GetBlastRadius(), mf.vessel.GetRadius()); // Blast radius or self radius, whichever is larger (use self radius if missile is from teammate)
                 missileBlastRadiusSqr *= missileBlastRadiusSqr;
-                
+
                 return (missile.HasFired && missile.MissileState > MissileBase.MissileStates.Drop && approaching && maneuverCapability &&
                             (
                                 (missile.TargetPosition - (mf.vessel.CoM + (mf.vessel.Velocity() * Time.fixedDeltaTime))).sqrMagnitude < missileBlastRadiusSqr || // Target position is within blast radius of missile.
                                 mf.vessel.PredictClosestApproachSqrSeparation(missile.vessel, Mathf.Max(mf.cmThreshold, mf.evadeThreshold)) < missileBlastRadiusSqr || // Closest approach is within blast radius of missile. 
-                                withinRadarFOV // We are within radar FOV of missile boresight.
+                                ((missile.TargetingMode == MissileBase.TargetingModes.Radar && !teammate) && (VectorUtils.Angle(missile.TargetPosition - missile.vessel.CoM, vectorFromMissile) <= (missile.radarLOALSearching ? missile.maxOffBoresight : missile.lockedSensorFOV * 0.5f))) // We are within radar FOV of missile boresight.
                             ));
             }
             else
             {
+                Vector3 forwardTransform = (missile.TargetingMode == MissileBase.TargetingModes.Radar) ? missile.GetForwardTransform() : Vector3.zero;
                 using (var friendly = FlightGlobals.Vessels.GetEnumerator())
                     while (friendly.MoveNext())
                     {
@@ -2606,9 +2920,8 @@ namespace BDArmory.Radar
                             continue;
 
                         Vector3 relV = missile.vessel.Velocity() - wm.vessel.Velocity();
+                        vectorFromMissile = wm.vessel.CoM - missile.vessel.CoM;
                         bool approaching = Vector3.Dot(relV, vectorFromMissile) > 0;
-                        bool withinRadarFOV = (missile.TargetingMode == MissileBase.TargetingModes.Radar) ?
-                            (VectorUtils.Angle(missile.GetForwardTransform(), vectorFromMissile) <= Mathf.Clamp(missile.lockedSensorFOV, 40f, 90f) * 0.5f) : false;
                         var missileBlastRadiusSqr = 3f * missile.GetBlastRadius();
                         missileBlastRadiusSqr *= missileBlastRadiusSqr;
 
@@ -2616,7 +2929,7 @@ namespace BDArmory.Radar
                                     (
                                         (missile.TargetPosition - (wm.vessel.CoM + (wm.vessel.Velocity() * Time.fixedDeltaTime))).sqrMagnitude < missileBlastRadiusSqr || // Target position is within blast radius of missile.
                                         wm.vessel.PredictClosestApproachSqrSeparation(missile.vessel, Mathf.Max(wm.evadeThreshold, wm.cmThreshold)) < missileBlastRadiusSqr || // Closest approach is within blast radius of missile. 
-                                        withinRadarFOV // We are within radar FOV of missile boresight.
+                                        ((missile.TargetingMode == MissileBase.TargetingModes.Radar) && (VectorUtils.Angle(missile.TargetPosition - missile.vessel.CoM, vectorFromMissile) <= (missile.radarLOALSearching ? missile.maxOffBoresight : missile.lockedSensorFOV * 0.5f))) // We are within radar FOV of missile boresight.
                                     ));
                     }
             }
@@ -2709,7 +3022,9 @@ namespace BDArmory.Radar
 
                         //if (BDArmorySettings.DEBUG_RADAR) Debug.Log($"[BDArmory.RadarUtils.TerrainCheck]: Hit water at sqrDist {R * R * 0.000001f} km^2. Water blocking?: {(R * R) < offset.sqrMagnitude}");
 
-                        return (R * R) < offset.sqrMagnitude;
+                        // Used for notching
+                        // If we're checking for water AND the water is closer than the target
+                        return (BDArmorySettings.CHECK_WATER_TERRAIN && (R * R) < offset.sqrMagnitude);
                     }
                     return false;
                 }
@@ -2755,18 +3070,22 @@ namespace BDArmory.Radar
                 else
                 {
                     // Quadratic Eq: u = (-b - sqrt(det)) / (2 * a)
+                    // Note we only check the closer intersection!
                     u = 0.5 * (-b - Math.Sqrt(det)) / a;
                 }
 
                 sqrRange = (float)(a * u * u);
 
                 // If the point of intersection is further than the range we're checking then just ignore this
+                // range < 0 means we just check between the start and end points
                 if (range < 0)
                 {
+                    // In this case, if u > 1.0, then that means the point is *further* than the end point
                     if (u > 1.0)
                         return false;
                 }
                 else if (sqrRange > range * range)
+                    // Otherwise we check if we're within our given range
                     return false;
 
                 if (calcAngle)

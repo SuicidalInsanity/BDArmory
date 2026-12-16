@@ -17,6 +17,7 @@ using BDArmory.Weapons.Missiles;
 using BDArmory.Weapons;
 using BDArmory.Damage;
 using BDArmory.FX;
+using System.Reflection;
 
 namespace BDArmory.VesselSpawning
 {
@@ -643,7 +644,7 @@ namespace BDArmory.VesselSpawning
         /// This works by spawning in a spawnprobe at the current camera coordinates so that we can clean up the other vessels properly.
         /// </summary>
         /// <returns></returns>
-        public IEnumerator RemoveAllVessels()
+        public IEnumerator RemoveAllVessels(bool tryAgain = true)
         {
             DisableAllBulletsAndRockets(); // First get rid of any bullets and rockets flying around (missiles count as vessels).
             var vesselsToKill = FlightGlobals.Vessels.ToList();
@@ -652,8 +653,16 @@ namespace BDArmory.VesselSpawning
             var tic = Time.time;
             if (spawnProbe != null) // If the spawnProbe is null, then just try to kill everything anyway.
             {
+                bool failed = false;
                 spawnProbe.Landed = false; // Tell KSP that it's not landed so KSP doesn't mess with its position.
                 yield return new WaitWhile(() => spawnProbe != null && (!spawnProbe.loaded || spawnProbe.packed) && Time.time - tic < 30);
+                if (spawnProbe != null)
+                {
+                    spawnProbe.SetVelocity(Vector3.zero);
+                    spawnProbe.acceleration = Vector3d.zero;
+                    spawnProbe.IgnoreGForces(1500);
+                    spawnProbe.IgnoreSpeed(1500);
+                }
                 // Switch to the spawn probe. Give up after 30s.
                 while (spawnProbe != null && FlightGlobals.ActiveVessel != spawnProbe && Time.time - tic < 30)
                 {
@@ -663,10 +672,17 @@ namespace BDArmory.VesselSpawning
                     }
                     catch (Exception e)
                     {
-                        Debug.LogError($"[BDArmory.SpawnUtils]: Failed to switch to the SpawnProbe, proceeding with trying to kill everything.\n{e.Message}\n{e.StackTrace}");
+                        failed = true;
+                        if (tryAgain) Debug.LogError($"[BDArmory.SpawnUtils]: Failed to switch to the SpawnProbe. Trying again.\n{e.Message}\n{e.StackTrace}");
+                        else Debug.LogError($"[BDArmory.SpawnUtils]: Failed to switch to the SpawnProbe, proceeding with trying to kill everything.\n{e.Message}\n{e.StackTrace}");
                         break;
                     }
                     yield return waitForFixedUpdate;
+                }
+                if (failed && tryAgain)
+                {
+                    yield return RemoveAllVessels(false);
+                    yield break;
                 }
             }
             // Kill all other vessels (including debris).
@@ -931,11 +947,21 @@ namespace BDArmory.VesselSpawning
         public void HackActuators(Vessel vessel, bool enable)
         {
             if (vessel == null || !vessel.loaded) return;
+            // Note: KSP continuously resets actuatorSpeed from originalActuatorSpeed in ModuleControlSurface, so we also need to modify that instead.
+            // We still modify actuatorSpeed directly too, since p-wings may depend on it.
+            FieldInfo originalActuatorSpeed = typeof(ModuleControlSurface).GetField("originalActuatorSpeed", BindingFlags.Instance | BindingFlags.NonPublic);
+            float hackedSpeed = 30;
+            if (originalActuatorSpeed == null)
+            {
+                Debug.LogError($"[BDArmory.SpawnUtils]: Unable to find the 'originalActuatorSpeed' field in ModuleControlSurface!");
+                return;
+            }
             if (enable)
             {
                 foreach (var ctrlSrf in VesselModuleRegistry.GetModules<ModuleControlSurface>(vessel))
                 {
-                    ctrlSrf.actuatorSpeed = 30;
+                    ctrlSrf.actuatorSpeed = hackedSpeed;
+                    originalActuatorSpeed.SetValue(ctrlSrf, hackedSpeed);
                     if (BDArmorySettings.DEBUG_SPAWNING) Debug.Log($"[BDArmory.ActuatorHacks]: Setting {ctrlSrf.name} actuation speed to : {ctrlSrf.actuatorSpeed}");
                 }
             }
@@ -949,6 +975,7 @@ namespace BDArmory.VesselSpawning
                         try
                         {
                             ctrlSrf.actuatorSpeed = float.Parse(actuatorSpeed);
+                            originalActuatorSpeed.SetValue(ctrlSrf, hackedSpeed);
                         }
                         catch (Exception e)
                         {
@@ -959,6 +986,7 @@ namespace BDArmory.VesselSpawning
                     {
                         Debug.LogWarning($"[BDArmory.BDArmorySetup]: No default value for actuatorSpeed found in partConfig for {ctrlSrf.name}, defaulting to 30°/s.");
                         ctrlSrf.actuatorSpeed = 30;
+                        originalActuatorSpeed.SetValue(ctrlSrf, hackedSpeed);
                     }
                 }
             }
@@ -966,13 +994,24 @@ namespace BDArmory.VesselSpawning
         public void HackActuators(ShipConstruct ship) // This version only needs to enable the hack.
         {
             if (ship == null) return;
+            FieldInfo originalActuatorSpeed = typeof(ModuleControlSurface).GetField("originalActuatorSpeed", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (originalActuatorSpeed == null)
+            {
+                Debug.LogError($"[BDArmory.SpawnUtils]: Unable to find the 'originalActuatorSpeed' field in ModuleControlSurface!");
+                return;
+            }
+            float hackedSpeed = 30;
             foreach (var part in ship.Parts)
             {
-                var ctrlSrf = part.FindModulesImplementing<ModuleControlSurface>();
-                if (ctrlSrf.Count() > 0)
+                var ctrlSrfs = part.FindModulesImplementing<ModuleControlSurface>();
+                if (ctrlSrfs.Count() > 0)
                 {
-                    foreach (var srf in ctrlSrf)
-                        srf.actuatorSpeed = 30;
+                    foreach (var ctrlSrf in ctrlSrfs)
+                    {
+                        ctrlSrf.actuatorSpeed = hackedSpeed;
+                        originalActuatorSpeed.SetValue(ctrlSrf, hackedSpeed);
+                        if (BDArmorySettings.DEBUG_SPAWNING) Debug.Log($"[BDArmory.ActuatorHacks]: Setting {ctrlSrf.name} actuation speed to : {ctrlSrf.actuatorSpeed}");
+                    }
                 }
             }
         }

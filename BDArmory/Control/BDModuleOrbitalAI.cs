@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -455,14 +455,16 @@ namespace BDArmory.Control
 
         public void SetChooseOptions()
         {
-            UI_ChooseOption pidmode = (UI_ChooseOption)(HighLogic.LoadedSceneIsFlight ? Fields["pidMode"].uiControlFlight : Fields["pidMode"].uiControlEditor);
+            UI_ChooseOption pidmode = (UI_ChooseOption)(HighLogic.LoadedSceneIsFlight ? Fields[nameof(pidMode)].uiControlFlight : Fields[nameof(pidMode)].uiControlEditor);
             pidmode.onFieldChanged = ChooseOptionsUpdated;
+            UI_ChooseOption rolltowards = (UI_ChooseOption)(HighLogic.LoadedSceneIsFlight ? Fields[nameof(rollTowards)].uiControlFlight : Fields[nameof(rollTowards)].uiControlEditor);
+            rolltowards.onFieldChanged = ChooseOptionsUpdated;
         }
 
         public void ChooseOptionsUpdated(BaseField field, object obj)
         {
-            this.part.RefreshAssociatedWindows();
-            if (BDArmoryAIGUI.Instance != null)
+            this.UpdateChooseOptionPAW(field, obj);
+            if (BDArmoryAIGUI.Instance != null && BDArmoryAIGUI.Instance.ActiveAI == this)
             {
                 BDArmoryAIGUI.Instance.SetChooseOptionSliders();
             }
@@ -521,7 +523,7 @@ namespace BDArmory.Control
                                 while (target.MoveNext())
                                 {
                                     if (target.Current == null) continue;
-                                    if (target.Current && target.Current.Vessel && weaponManager.CanSeeTarget(target.Current))
+                                    if (target.Current && target.Current.Vessel && weaponManager.CanSeeTarget(target.Current, true, true) >= MissileFire.TargetVisibility.RecentlyVisible)
                                     {
                                         averagePos += FromTo(vessel, target.Current.Vessel).normalized;
                                     }
@@ -709,6 +711,7 @@ namespace BDArmory.Control
                                 SetStatus("Commanded to Follow Leader");
                                 break;
                             case PilotCommands.Attack:
+                            case PilotCommands.WingAttack:
                                 SetStatus("Commanded to Attack");
                                 break;
                             default: // Fly To
@@ -1056,7 +1059,7 @@ namespace BDArmory.Control
                 currentStatusMode = StatusMode.Evading;
             else if (fixOrbitNow)
                 currentStatusMode = StatusMode.CorrectingOrbit;
-            else if (currentCommand == PilotCommands.FlyTo || currentCommand == PilotCommands.Follow || currentCommand == PilotCommands.Attack)
+            else if (currentCommand == PilotCommands.FlyTo || currentCommand == PilotCommands.Follow || currentCommand == PilotCommands.Attack || currentCommand == PilotCommands.WingAttack)
             {
                 currentStatusMode = StatusMode.Commanded;
                 if (currentCommand != lastUpdateCommand)
@@ -1156,7 +1159,7 @@ namespace BDArmory.Control
                 ReleaseCommand();
                 return;
             }
-            else if (command == PilotCommands.Attack)
+            else if (command == PilotCommands.Attack || command == PilotCommands.WingAttack)
             {
                 if (targetVessel != null)
                 {
@@ -2088,7 +2091,8 @@ namespace BDArmory.Control
 
         Vector3 GetFormationPosition()
         {
-            return commandLeader.vessel.CoM + Quaternion.LookRotation(commandLeader.vessel.up, upDir) * commandLeader.GetFormationPosition(commandFollowIndex);
+            Vector3 formationPosition = commandLeader.GetFormationPosition(commandFollowIndex); // (right, ahead, above)
+            return commandLeader.vessel.CoM + Quaternion.LookRotation(commandLeader.vessel.up, upDir) * new Vector3(formationPosition.x, formationPosition.z, formationPosition.y);
         }
 
         #endregion WingCommander

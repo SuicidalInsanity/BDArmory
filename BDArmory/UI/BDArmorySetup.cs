@@ -1,3 +1,7 @@
+#if BENCHMARK // Use -p:ExtraConstants="BENCHMARK" to include #if BENCHMARK / #endif regions.
+using System.Runtime.CompilerServices;
+#endif
+
 using System.Collections.Generic;
 using System.Collections;
 using System.Globalization;
@@ -5,13 +9,10 @@ using System.IO.Compression;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Text;
 using System;
 using UnityEngine;
-using KSP.Localization;
 using KSP.UI.Screens;
-
 using BDArmory.Armor;
 using BDArmory.Bullets;
 using BDArmory.Competition.RemoteOrchestration;
@@ -135,6 +136,7 @@ namespace BDArmory.UI
         bool showModules;
         bool showPriorities;
         bool showTargetOptions;
+        bool showMultiTargetOptions;
         bool showEngageList;
         int numberOfModules;
         bool showWindowGPS;
@@ -246,7 +248,7 @@ namespace BDArmory.UI
 
         #region Textures
 
-        public static string textureDir = "BDArmory/Textures/";
+        public const string textureDir = "BDArmory/Textures/"; // Note: using const instead of static readonly bakes the string in at compile time, avoiding potential TypeInitializationException errors.
 
         bool cursorOnGUI = false;
         bool drawCursor;
@@ -898,33 +900,43 @@ namespace BDArmory.UI
         public void ConfigTextFields(MissileFire weaponManager)
         {
             textNumFields = new Dictionary<string, NumericInputField> {
-                { "rippleRPM", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.rippleRPM, 0, 1600) },
-                { "targetScanInterval", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetScanInterval, 0.5f, 60f) },
-                { "fireBurstLength", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.fireBurstLength, 0, 10) },
-                { "AutoFireCosAngleAdjustment", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.AutoFireCosAngleAdjustment, 0, 4) },
-                { "guardAngle", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.guardAngle, 10, 360) },
-                { "guardRange", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.guardRange, 100, BDArmorySettings.MAX_GUARD_VISUAL_RANGE) },
-                { "gunRange", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.gunRange, 0, weaponManager.maxGunRange) },
-                { "multiTargetNum", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.multiTargetNum, 1, 10) },
-                { "multiMissileTgtNum", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.multiMissileTgtNum, 1, 10) },
-                { "maxMissilesOnTarget", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.maxMissilesOnTarget, 1, MissileFire.maxAllowableMissilesOnTarget) },
-
-                { "targetBias", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetBias, -10, 10) },
-                { "targetWeightRange", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightRange, -10, 10) },
-                { "targetWeightAirPreference", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightAirPreference, -10, 10) },
-                { "targetWeightATA", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightATA, -10, 10) },
-                { "targetWeightAoD", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightAoD, -10, 10) },
-                { "targetWeightAccel", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightAccel,-10, 10) },
-                { "targetWeightClosureTime", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightClosureTime, -10, 10) },
-                { "targetWeightWeaponNumber", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightWeaponNumber, -10, 10) },
-                { "targetWeightMass", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightMass,-10, 10) },
-                { "targetWeightDamage", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightDamage,-10, 10) },
-                { "targetWeightFriendliesEngaging", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightFriendliesEngaging, -10, 10) },
-                { "targetWeightThreat", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightThreat, -10, 10) },
-                { "targetWeightProtectTeammate", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightProtectTeammate, -10, 10) },
-                { "targetWeightProtectVIP", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightProtectVIP, -10, 10) },
-                { "targetWeightAttackVIP", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightAttackVIP, -10, 10) },
-                { "targetWeightUncontrolled", gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightUncontrolled, -10, 10) },
+                { nameof(weaponManager.rippleRPM), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.rippleRPM, 0, 1600) },
+                { nameof(weaponManager.targetScanInterval), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetScanInterval, 0.5f, 60f) },
+                { nameof(weaponManager.fireBurstLength), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.fireBurstLength, 0, 10) },
+                { nameof(weaponManager.AutoFireCosAngleAdjustment), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.AutoFireCosAngleAdjustment, 0, 4) },
+                { nameof(weaponManager.guardAngle), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.guardAngle, 10, 360) },
+                { nameof(weaponManager.guardRange), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.guardRange, 100, BDArmorySettings.MAX_GUARD_VISUAL_RANGE) },
+                { nameof(weaponManager.gunRange), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.gunRange, 0, weaponManager.maxGunRange) },
+                { nameof(weaponManager.multiTargetNum), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.multiTargetNum, 1, 10) },
+                { nameof(weaponManager.multiTargetNumAir), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.multiTargetNumAir, 1, 10) },
+                { nameof(weaponManager.multiTargetNumSrf), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.multiTargetNumSrf, 1, 10) },
+                { nameof(weaponManager.multiTargetNumSea), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.multiTargetNumSea, 1, 10) },
+                { nameof(weaponManager.multiMissileTgtNum), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.multiMissileTgtNum, 1, 10) },
+                { nameof(weaponManager.maxMissilesOnTarget), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.maxMissilesOnTarget, 1, MissileFire.maxAllowableMissilesOnTarget) },
+                { nameof(weaponManager.maxMissilesOnTargetAir), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.maxMissilesOnTargetAir, 1, MissileFire.maxAllowableMissilesOnTarget) },
+                { nameof(weaponManager.maxMissilesOnTargetSrf), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.maxMissilesOnTargetSrf, 1, MissileFire.maxAllowableMissilesOnTarget) },
+                { nameof(weaponManager.maxMissilesOnTargetSea), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.maxMissilesOnTargetSea, 1, MissileFire.maxAllowableMissilesOnTarget) },
+                { nameof(weaponManager.maxMissilesOnTargetMsl), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.maxMissilesOnTargetMsl, 1, MissileFire.maxAllowableMissilesOnTarget) },
+                { nameof(weaponManager.maxTNTOnTargetAir), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.maxTNTOnTargetAir, 1, 10000) },
+                { nameof(weaponManager.maxTNTOnTargetSrf), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.maxTNTOnTargetSrf, 1, 10000) },
+                { nameof(weaponManager.maxTNTOnTargetSea), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.maxTNTOnTargetSea, 1, 10000) },
+                { nameof(weaponManager.maxTNTOnTargetMsl), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.maxTNTOnTargetMsl, 1, 1000) },
+                { nameof(weaponManager.targetBias), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetBias, 0, 10) },
+                { nameof(weaponManager.targetWeightRange), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightRange, -10, 10) },
+                { nameof(weaponManager.targetWeightAirPreference), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightAirPreference, -10, 10) },
+                { nameof(weaponManager.targetWeightATA), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightATA, -10, 10) },
+                { nameof(weaponManager.targetWeightAoD), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightAoD, -10, 10) },
+                { nameof(weaponManager.targetWeightAccel), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightAccel,-10, 10) },
+                { nameof(weaponManager.targetWeightClosureTime), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightClosureTime, -10, 10) },
+                { nameof(weaponManager.targetWeightWeaponNumber), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightWeaponNumber, -10, 10) },
+                { nameof(weaponManager.targetWeightMass), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightMass,-10, 10) },
+                { nameof(weaponManager.targetWeightDamage), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightDamage,-10, 10) },
+                { nameof(weaponManager.targetWeightFriendliesEngaging), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightFriendliesEngaging, -10, 10) },
+                { nameof(weaponManager.targetWeightThreat), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightThreat, -10, 10) },
+                { nameof(weaponManager.targetWeightProtectTeammate), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightProtectTeammate, -10, 10) },
+                { nameof(weaponManager.targetWeightProtectVIP), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightProtectVIP, -10, 10) },
+                { nameof(weaponManager.targetWeightAttackVIP), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightAttackVIP, -10, 10) },
+                { nameof(weaponManager.targetWeightUncontrolled), gameObject.AddComponent<NumericInputField>().Initialise(0, weaponManager.targetWeightUncontrolled, -10, 10) },
             };
         }
 
@@ -1212,11 +1224,11 @@ namespace BDArmory.UI
                             {
                                 var fieldInfo = typeof(MissileFire).GetField(field);
                                 if (fieldInfo != null)
-                                { fieldInfo.SetValue(OnGUIWM, Convert.ChangeType(textNumFields[field].currentValue, fieldInfo.FieldType)); }
+                                { fieldInfo.SetValue(OnGUIWM, Convert.ChangeType(textNumFields[field].CurrentValue, fieldInfo.FieldType)); }
                                 else // Check if it's a property instead of a field.
                                 {
                                     var propInfo = typeof(MissileFire).GetProperty(field);
-                                    propInfo.SetValue(OnGUIWM, Convert.ChangeType(textNumFields[field].currentValue, propInfo.PropertyType));
+                                    propInfo.SetValue(OnGUIWM, Convert.ChangeType(textNumFields[field].CurrentValue, propInfo.PropertyType));
                                 }
                             }
                             catch (Exception e) { Debug.LogError($"[BDArmory.BDArmorySetup]: Failed to set current value of {field}: " + e.Message); }
@@ -1356,9 +1368,9 @@ namespace BDArmory.UI
                             else
                             {
                                 var field = textNumFields["rippleRPM"];
-                                field.tryParseValue(GUI.TextField(new Rect(leftIndent + (contentWidth / 2) + 2, contentTop + (line * entryHeight) + 6.5f, (contentWidth / 2) - 2, entryHeight),
+                                field.TryParseValue(GUI.TextField(new Rect(leftIndent + (contentWidth / 2) + 2, contentTop + (line * entryHeight) + 6.5f, (contentWidth / 2) - 2, entryHeight),
                                     field.possibleValue, 4, field.style));
-                                OnGUIWM.rippleRPM = (float)field.currentValue;
+                                OnGUIWM.rippleRPM = (float)field.CurrentValue;
                             }
                         }
                         rippleHeight = Mathf.Lerp(rippleHeight, 1.25f, 0.15f);
@@ -1474,8 +1486,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["targetScanInterval"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.targetScanInterval = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.targetScanInterval = (float)field.CurrentValue;
                     }
 
                     string burstLabel = StringUtils.Localize("#LOC_BDArmory_WMWindow_BurstLength");//"Burst Length"
@@ -1488,8 +1500,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["fireBurstLength"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.fireBurstLength = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.fireBurstLength = (float)field.CurrentValue;
                     }
 
                     // extension for feature_engagementenvelope: set the firing accuracy tolarance
@@ -1504,8 +1516,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["AutoFireCosAngleAdjustment"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.AutoFireCosAngleAdjustment = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.AutoFireCosAngleAdjustment = (float)field.CurrentValue;
                     }
                     if (OnGUIWM.AutoFireCosAngleAdjustment != oldAutoFireCosAngleAdjustment)
                         OnGUIWM.OnAFCAAUpdated(null, null);
@@ -1520,8 +1532,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["guardAngle"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.guardAngle = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.guardAngle = (float)field.CurrentValue;
                     }
 
                     GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_VisualRange"), leftLabel);//"Visual Range"
@@ -1533,8 +1545,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["guardRange"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 8, field.style));
-                        OnGUIWM.guardRange = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 8, field.style));
+                        OnGUIWM.guardRange = (float)field.CurrentValue;
                     }
 
                     GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_GunsRange"), leftLabel);//"Guns Range"
@@ -1546,49 +1558,275 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["gunRange"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 8, field.style));
-                        OnGUIWM.gunRange = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 8, field.style));
+                        OnGUIWM.gunRange = (float)field.CurrentValue;
                     }
-
-                    GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiTargetNum"), leftLabel);//"Max Turret targets "
-                    if (!NumFieldsEnabled)
+                    if (!OnGUIWM.multiTargetNumByType)
                     {
-                        OnGUIWM.multiTargetNum = Mathf.Round(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.multiTargetNum, 1, 10));
-                        GUI.Label(RightLabelRect(guardLines), OnGUIWM.multiTargetNum.ToString(), leftLabel);
+                        GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiTargetNum"), leftLabel);//"Max Turret targets "
+                        if (!NumFieldsEnabled)
+                        {
+                            OnGUIWM.multiTargetNum = Mathf.Round(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.multiTargetNum, 1, 10));
+                            GUI.Label(RightLabelRect(guardLines), OnGUIWM.multiTargetNum.ToString(), leftLabel);
+                        }
+                        else
+                        {
+                            var field = textNumFields["multiTargetNum"];
+                            field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
+                            OnGUIWM.multiTargetNum = (float)field.CurrentValue;
+                        }
                     }
                     else
                     {
-                        var field = textNumFields["multiTargetNum"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
-                        OnGUIWM.multiTargetNum = (float)field.currentValue;
+                        GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiTargetNum") + ": " + StringUtils.Localize("#LOC_BDArmory_Air"), leftLabel);//"Missiles/Tgt"
+                        if (!NumFieldsEnabled)
+                        {
+                            OnGUIWM.multiTargetNumAir = Mathf.Round(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.multiTargetNumAir, 0, 10));
+                            GUI.Label(RightLabelRect(guardLines), OnGUIWM.multiTargetNumAir.ToString(), leftLabel);
+                        }
+                        else
+                        {
+                            var field = textNumFields["multiTargetNumAir"];
+                            field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
+                            OnGUIWM.multiTargetNumAir = (float)field.CurrentValue;
+                        }
+                        GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiTargetNum") + ": " + StringUtils.Localize("#LOC_BDArmory_Surface"), leftLabel);//"Missiles/Tgt"
+                        if (!NumFieldsEnabled)
+                        {
+                            OnGUIWM.multiTargetNumSrf = Mathf.Round(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.multiTargetNumSrf, 0, 10));
+                            GUI.Label(RightLabelRect(guardLines), OnGUIWM.multiTargetNumSrf.ToString(), leftLabel);
+                        }
+                        else
+                        {
+                            var field = textNumFields["multiTargetNumSrf"];
+                            field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
+                            OnGUIWM.multiTargetNumSrf = (float)field.CurrentValue;
+                        }
+                        GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiTargetNum") + ": " + StringUtils.Localize("#LOC_BDArmory_SLW"), leftLabel);//"Missiles/Tgt"
+                        if (!NumFieldsEnabled)
+                        {
+                            OnGUIWM.multiTargetNumSea = Mathf.Round(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.multiTargetNumSea, 0, 10));
+                            GUI.Label(RightLabelRect(guardLines), OnGUIWM.multiTargetNumSea.ToString(), leftLabel);
+                        }
+                        else
+                        {
+                            var field = textNumFields["multiTargetNumSea"];
+                            field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
+                            OnGUIWM.multiTargetNumSea = (float)field.CurrentValue;
+                        }
+                        /* MTNM
+                        GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiTargetNum") + ": " + StringUtils.Localize("#LOC_BDArmory_Missile"), leftLabel);//"Missiles/Tgt"
+                        if (!NumFieldsEnabled)
+                        {
+                            OnGUIWM.multiTargetNumMsl = Mathf.Round(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.multiTargetNumMsl, -1, 10));
+                            GUI.Label(RightLabelRect(guardLines), OnGUIWM.multiTargetNumMsl.ToString(), leftLabel);
+                        }
+                        else
+                        {
+                            var field = textNumFields["multiTargetNumMsl"];
+                            field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
+                            OnGUIWM.multiTargetNumMsl = (float)field.CurrentValue;
+                        }
+                        */
                     }
-
-                    GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiMissileNum"), leftLabel);//"Max Turret targets "
-                    if (!NumFieldsEnabled)
+                    if (OnGUIWM.multiTargetNumByTgt)
                     {
-                        OnGUIWM.multiMissileTgtNum = Mathf.Round(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.multiMissileTgtNum, 1, 10));
-                        GUI.Label(RightLabelRect(guardLines), OnGUIWM.multiMissileTgtNum.ToString(), leftLabel);
+                        GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiTargetTurretTgts_Config") + ": " + StringUtils.Localize("#LOC_BDArmory_Air"), leftLabel);//"Missiles/Tgt"
+                        if (!NumFieldsEnabled)
+                        {
+                            OnGUIWM.maxTurretsPerTgtAir = Mathf.Round(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.maxTurretsPerTgtAir, 0, 10));
+                            GUI.Label(RightLabelRect(guardLines), OnGUIWM.maxTurretsPerTgtAir.ToString(), leftLabel);
+                        }
+                        else
+                        {
+                            var field = textNumFields["maxTurretsPerTgtAir"];
+                            field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
+                            OnGUIWM.maxTurretsPerTgtAir = (float)field.CurrentValue;
+                        }
+                        GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiTargetTurretTgts_Config") + ": " + StringUtils.Localize("#LOC_BDArmory_Surface"), leftLabel);//"Missiles/Tgt"
+                        if (!NumFieldsEnabled)
+                        {
+                            OnGUIWM.maxTurretsPerTgtSrf = Mathf.Round(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.maxTurretsPerTgtSrf, 0, 10));
+                            GUI.Label(RightLabelRect(guardLines), OnGUIWM.maxTurretsPerTgtSrf.ToString(), leftLabel);
+                        }
+                        else
+                        {
+                            var field = textNumFields["maxTurretsPerTgtSrf"];
+                            field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
+                            OnGUIWM.maxTurretsPerTgtSrf = (float)field.CurrentValue;
+                        }
+                        GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiTargetTurretTgts_Config") + ": " + StringUtils.Localize("#LOC_BDArmory_SLW"), leftLabel);//"Missiles/Tgt"
+                        if (!NumFieldsEnabled)
+                        {
+                            OnGUIWM.maxTurretsPerTgtSea = Mathf.Round(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.maxTurretsPerTgtSea, 0, 10));
+                            GUI.Label(RightLabelRect(guardLines), OnGUIWM.maxTurretsPerTgtSea.ToString(), leftLabel);
+                        }
+                        else
+                        {
+                            var field = textNumFields["maxTurretsPerTgtSea"];
+                            field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
+                            OnGUIWM.maxTurretsPerTgtSea = (float)field.CurrentValue;
+                        }
+                        GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiTargetTurretTgts_Config") + ": " + StringUtils.Localize("#LOC_BDArmory_Missile"), leftLabel);//"Missiles/Tgt"
+                        if (!NumFieldsEnabled)
+                        {
+                            OnGUIWM.maxTurretsPerTgtMsl = Mathf.Round(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.maxTurretsPerTgtMsl, -1, 10));
+                            GUI.Label(RightLabelRect(guardLines), OnGUIWM.maxTurretsPerTgtMsl < 0 ? "∞" : OnGUIWM.maxTurretsPerTgtMsl.ToString(), leftLabel);
+                        }
+                        else
+                        {
+                            var field = textNumFields["maxTurretsPerTgtMsl"];
+                            field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
+                            OnGUIWM.maxTurretsPerTgtMsl = (float)field.CurrentValue;
+                        }
+                    }
+                    if (!OnGUIWM.advancedMissileTargeting && !OnGUIWM.advancedMissileTgtByYield)
+                    {
+                        GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_MissilesTgt"), leftLabel);//"Missiles/Tgt"
+                        if (!NumFieldsEnabled)
+                        {
+                            OnGUIWM.maxMissilesOnTarget = Mathf.Round(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.maxMissilesOnTarget, 1, MissileFire.maxAllowableMissilesOnTarget));
+                            GUI.Label(RightLabelRect(guardLines), OnGUIWM.maxMissilesOnTarget.ToString(), leftLabel);
+                        }
+                        else
+                        {
+                            var field = textNumFields["maxMissilesOnTarget"];
+                            field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
+                            OnGUIWM.maxMissilesOnTarget = (float)field.CurrentValue;
+                        }
                     }
                     else
                     {
-                        var field = textNumFields["multiMissileTgtNum"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
-                        OnGUIWM.multiMissileTgtNum = (float)field.currentValue;
-                    }
+                        if (OnGUIWM.advancedMissileTargeting)
+                        {
+                            GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_MissilesTgt") + ": " + StringUtils.Localize("#LOC_BDArmory_Air"), leftLabel);//"Missiles/Tgt"
+                            if (!NumFieldsEnabled)
+                            {
+                                OnGUIWM.maxMissilesOnTargetAir = Mathf.Round(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.maxMissilesOnTargetAir, 0, MissileFire.maxAllowableMissilesOnTarget));
+                                GUI.Label(RightLabelRect(guardLines), OnGUIWM.maxMissilesOnTargetAir.ToString(), leftLabel);
+                            }
+                            else
+                            {
+                                var field = textNumFields["maxMissilesOnTargetAir"];
+                                field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
+                                OnGUIWM.maxMissilesOnTargetAir = (float)field.CurrentValue;
+                            }
+                            GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_MissilesTgt") + ": " + StringUtils.Localize("#LOC_BDArmory_Surface"), leftLabel);//"Missiles/Tgt"
+                            if (!NumFieldsEnabled)
+                            {
+                                OnGUIWM.maxMissilesOnTargetSrf = Mathf.Round(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.maxMissilesOnTargetSrf, 0, MissileFire.maxAllowableMissilesOnTarget));
+                                GUI.Label(RightLabelRect(guardLines), OnGUIWM.maxMissilesOnTargetSrf.ToString(), leftLabel);
+                            }
+                            else
+                            {
+                                var field = textNumFields["maxMissilesOnTargetSrf"];
+                                field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
+                                OnGUIWM.maxMissilesOnTargetSrf = (float)field.CurrentValue;
+                            }
+                            GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_MissilesTgt") + ": " + StringUtils.Localize("#LOC_BDArmory_SLW"), leftLabel);//"Missiles/Tgt"
+                            if (!NumFieldsEnabled)
+                            {
+                                OnGUIWM.maxMissilesOnTargetSea = Mathf.Round(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.maxMissilesOnTargetSea, 0, MissileFire.maxAllowableMissilesOnTarget));
+                                GUI.Label(RightLabelRect(guardLines), OnGUIWM.maxMissilesOnTargetSea.ToString(), leftLabel);
+                            }
+                            else
+                            {
+                                var field = textNumFields["maxMissilesOnTargetSea"];
+                                field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
+                                OnGUIWM.maxMissilesOnTargetSea = (float)field.CurrentValue;
+                            }
+                            GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_MissilesTgt") + ": " + StringUtils.Localize("#LOC_BDArmory_Missile"), leftLabel);//"Missiles/Tgt"
+                            if (!NumFieldsEnabled)
+                            {
+                                OnGUIWM.maxMissilesOnTargetMsl = Mathf.Round(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.maxMissilesOnTargetMsl, 0, MissileFire.maxAllowableMissilesOnTarget));
+                                GUI.Label(RightLabelRect(guardLines), OnGUIWM.maxMissilesOnTargetMsl.ToString(), leftLabel);
+                            }
+                            else
+                            {
+                                var field = textNumFields["maxMissilesOnTargetMsl"];
+                                field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
+                                OnGUIWM.maxMissilesOnTargetMsl = (float)field.CurrentValue;
+                            }
+                        }
+                        if (OnGUIWM.advancedMissileTgtByYield)
+                        {
+                            GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_YieldPerTarget") + ": " + StringUtils.Localize("#LOC_BDArmory_Air"), leftLabel);//"Missiles/Tgt"
+                            if (!NumFieldsEnabled)
+                            {
+                                OnGUIWM.maxTNTOnTargetAir = BDAMath.RoundToUnit(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.maxTNTOnTargetAir, 1, 10), 0.1f);
 
-                    GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_MissilesTgt"), leftLabel);//"Missiles/Tgt"
-                    if (!NumFieldsEnabled)
-                    {
-                        OnGUIWM.maxMissilesOnTarget = Mathf.Round(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.maxMissilesOnTarget, 1, MissileFire.maxAllowableMissilesOnTarget));
-                        GUI.Label(RightLabelRect(guardLines), OnGUIWM.maxMissilesOnTarget.ToString(), leftLabel);
+                                GUI.Label(RightLabelRect(guardLines), $"{OnGUIWM.maxTNTOnTargetAir:F1}kg/t", leftLabel);
+                            }
+                            else
+                            {
+                                var field = textNumFields["maxTNTOnTargetAir"];
+                                field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
+                                OnGUIWM.maxTNTOnTargetAir = (float)field.CurrentValue;
+                            }
+                            GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_YieldPerTarget") + ": " + StringUtils.Localize("#LOC_BDArmory_Surface"), leftLabel);//"Missiles/Tgt"
+                            if (!NumFieldsEnabled)
+                            {
+                                OnGUIWM.maxTNTOnTargetSrf = BDAMath.RoundToUnit(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.maxTNTOnTargetSrf, 1, 10), 0.1f);
+                                GUI.Label(RightLabelRect(guardLines), $"{OnGUIWM.maxTNTOnTargetSrf:F1}kg/t", leftLabel);
+                            }
+                            else
+                            {
+                                var field = textNumFields["maxTNTOnTargetSrf"];
+                                field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
+                                OnGUIWM.maxTNTOnTargetSrf = (float)field.CurrentValue;
+                            }
+                            GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_YieldPerTarget") + ": " + StringUtils.Localize("#LOC_BDArmory_SLW"), leftLabel);//"Missiles/Tgt"
+                            if (!NumFieldsEnabled)
+                            {
+                                OnGUIWM.maxTNTOnTargetSea = BDAMath.RoundToUnit(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.maxTNTOnTargetSea, 1, 10), 0.1f);
+                                GUI.Label(RightLabelRect(guardLines), $"{OnGUIWM.maxTNTOnTargetSea:F1}kg/t", leftLabel);
+                            }
+                            else
+                            {
+                                var field = textNumFields["maxTNTOnTargetSea"];
+                                field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
+                                OnGUIWM.maxTNTOnTargetSea = (float)field.CurrentValue;
+                            }
+                            GUI.Label(LabelRect(++guardLines, guardLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_YieldPerTarget") + ": " + StringUtils.Localize("#LOC_BDArmory_Missile"), leftLabel);//"Missiles/Tgt"
+                            if (!NumFieldsEnabled)
+                            {
+                                OnGUIWM.maxTNTOnTargetMsl = BDAMath.RoundToUnit(GUI.HorizontalSlider(SliderRect(guardLines, guardLabelWidth), OnGUIWM.maxTNTOnTargetMsl, 1, 10), 0.1f);
+                                GUI.Label(RightLabelRect(guardLines), $"{OnGUIWM.maxTNTOnTargetMsl:F1}kg/t", leftLabel);
+                            }
+                            else
+                            {
+                                var field = textNumFields["maxTNTOnTargetMsl"];
+                                field.TryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
+                                OnGUIWM.maxTNTOnTargetMsl = (float)field.CurrentValue;
+                            }
+                        }
+                        guardLines += 0.25f;
                     }
-                    else
+                    showMultiTargetOptions = GUI.Toggle(ButtonRect(++guardLines), showMultiTargetOptions, StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiTarget_Config"), showMultiTargetOptions ? SelectedButtonStyle : ButtonStyle);//"Advanced Targeting"
+                    if (showMultiTargetOptions)
                     {
-                        var field = textNumFields["maxMissilesOnTarget"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(guardLines, guardLabelWidth), field.possibleValue, 2, field.style));
-                        OnGUIWM.maxMissilesOnTarget = (float)field.currentValue;
+                        if (GUI.Button(new Rect(leftIndent + 3, contentTop + (++guardLines * entryHeight), (columnWidth / 2) - 2 * leftIndent - 16, entryHeight), StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiTargetTurret_Config "), OnGUIWM.multiTargetNumByType ? SelectedButtonStyle : ButtonStyle))//"Advanced Missile Targeting"
+                        {
+                            OnGUIWM.multiTargetNumByType = !OnGUIWM.multiTargetNumByType;
+                            OnGUIWM.OnTurrCfgUpdated(null, null);
+                        }
+                        if (GUI.Button(new Rect(leftIndent + (contentWidth / 2), contentTop + (guardLines * entryHeight), (columnWidth / 2) - 2 * leftIndent - 16, entryHeight), StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiTargetTurretTgts_Config"), OnGUIWM.multiTargetNumByTgt ? SelectedButtonStyle : ButtonStyle))//"Advanced Missile Targeting"
+                        {
+                            OnGUIWM.multiTargetNumByTgt = !OnGUIWM.multiTargetNumByTgt;
+                            OnGUIWM.OnTurrCfgUpdated(null, null);
+                        }
+                        if (GUI.Button(new Rect(leftIndent + 3, contentTop + (++guardLines * entryHeight), (columnWidth / 2) - 2 * leftIndent - 16, entryHeight), StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiTargetMslYield_Config"), OnGUIWM.advancedMissileTgtByYield ? SelectedButtonStyle : ButtonStyle))//"Advanced Missile Targeting"
+                        {
+                            OnGUIWM.advancedMissileTgtByYield = !OnGUIWM.advancedMissileTgtByYield;
+                            OnGUIWM.OnMslCfgUpdated(null, null);
+                        }
+                        if (GUI.Button(new Rect(leftIndent + (contentWidth / 2), contentTop + (guardLines * entryHeight), (columnWidth / 2) - 2 * leftIndent - 16, entryHeight), StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiTargetMsl_Config"), OnGUIWM.advancedMissileTargeting ? SelectedButtonStyle : ButtonStyle))//"Advanced Missile Targeting"
+                        {
+                            OnGUIWM.advancedMissileTargeting = !OnGUIWM.advancedMissileTargeting;
+                            OnGUIWM.OnMslCfgUpdated(null, null);
+                        }
                     }
-
+                    guardLines += 0.25f;
                     showTargetOptions = GUI.Toggle(ButtonRect(++guardLines), showTargetOptions, StringUtils.Localize("#LOC_BDArmory_Settings_Adv_Targeting"), showTargetOptions ? SelectedButtonStyle : ButtonStyle);//"Advanced Targeting"
                     guardLines += 0.25f;
 
@@ -1756,14 +1994,14 @@ namespace BDArmory.UI
                     GUI.Label(LabelRect(++priorityLines, priorityLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_targetBias"), leftLabel);//"current target bias"                 
                     if (!NumFieldsEnabled)
                     {
-                        OnGUIWM.targetBias = BDAMath.RoundToUnit(GUI.HorizontalSlider(SliderRect(priorityLines, priorityLabelWidth), OnGUIWM.targetBias, -10, 10), 0.1f);
+                        OnGUIWM.targetBias = BDAMath.RoundToUnit(GUI.HorizontalSlider(SliderRect(priorityLines, priorityLabelWidth), OnGUIWM.targetBias, 0, 10), 0.1f);
                         GUI.Label(RightLabelRect(priorityLines), OnGUIWM.targetBias.ToString(), leftLabel);
                     }
                     else
                     {
                         var field = textNumFields["targetBias"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.targetBias = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.targetBias = (float)field.CurrentValue;
                     }
 
                     GUI.Label(LabelRect(++priorityLines, priorityLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_targetProximity"), leftLabel); //target proximity"
@@ -1775,8 +2013,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["targetWeightRange"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.targetWeightRange = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.targetWeightRange = (float)field.CurrentValue;
                     }
 
                     GUI.Label(LabelRect(++priorityLines, priorityLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_targetPreference"), leftLabel); //target Air preference"
@@ -1788,8 +2026,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["targetWeightAirPreference"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.targetWeightAirPreference = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.targetWeightAirPreference = (float)field.CurrentValue;
                     }
 
                     GUI.Label(LabelRect(++priorityLines, priorityLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_targetAngletoTarget"), leftLabel); //target angle"
@@ -1801,8 +2039,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["targetWeightATA"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.targetWeightATA = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.targetWeightATA = (float)field.CurrentValue;
                     }
 
                     GUI.Label(LabelRect(++priorityLines, priorityLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_targetAngleDist"), leftLabel); //Angle over Distance"
@@ -1814,8 +2052,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["targetWeightAoD"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.targetWeightAoD = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.targetWeightAoD = (float)field.CurrentValue;
                     }
 
                     GUI.Label(LabelRect(++priorityLines, priorityLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_targetAccel"), leftLabel); //target accel"
@@ -1827,8 +2065,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["targetWeightAccel"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.targetWeightAccel = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.targetWeightAccel = (float)field.CurrentValue;
                     }
 
                     GUI.Label(LabelRect(++priorityLines, priorityLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_targetClosingTime"), leftLabel); //target closing time"
@@ -1840,8 +2078,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["targetWeightClosureTime"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.targetWeightClosureTime = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.targetWeightClosureTime = (float)field.CurrentValue;
                     }
 
                     GUI.Label(LabelRect(++priorityLines, priorityLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_targetgunNumber"), leftLabel); //target weapon num."
@@ -1853,8 +2091,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["targetWeightWeaponNumber"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.targetWeightWeaponNumber = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.targetWeightWeaponNumber = (float)field.CurrentValue;
                     }
 
                     GUI.Label(LabelRect(++priorityLines, priorityLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_targetMass"), leftLabel); //target mass"
@@ -1866,8 +2104,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["targetWeightMass"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.targetWeightMass = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.targetWeightMass = (float)field.CurrentValue;
                     }
 
                     GUI.Label(LabelRect(++priorityLines, priorityLabelWidth), StringUtils.Localize("#LOC_BDArmory_TargetPriority_TargetDmg"), leftLabel); //target Damage"
@@ -1879,8 +2117,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["targetWeightDamage"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.targetWeightDamage = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.targetWeightDamage = (float)field.CurrentValue;
                     }
 
                     GUI.Label(LabelRect(++priorityLines, priorityLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_targetAllies"), leftLabel); //target mass"
@@ -1892,8 +2130,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["targetWeightFriendliesEngaging"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.targetWeightFriendliesEngaging = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.targetWeightFriendliesEngaging = (float)field.CurrentValue;
                     }
 
                     GUI.Label(LabelRect(++priorityLines, priorityLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_targetThreat"), leftLabel); //target proximity"
@@ -1905,8 +2143,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["targetWeightThreat"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.targetWeightThreat = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.targetWeightThreat = (float)field.CurrentValue;
                     }
 
                     GUI.Label(LabelRect(++priorityLines, priorityLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_defendTeammate"), leftLabel); //defend teammate"
@@ -1918,8 +2156,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["targetWeightProtectTeammate"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.targetWeightProtectTeammate = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.targetWeightProtectTeammate = (float)field.CurrentValue;
                     }
 
                     GUI.Label(LabelRect(++priorityLines, priorityLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_defendVIP"), leftLabel); //target proximity"
@@ -1931,8 +2169,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["targetWeightProtectVIP"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.targetWeightProtectVIP = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.targetWeightProtectVIP = (float)field.CurrentValue;
                     }
 
                     GUI.Label(LabelRect(++priorityLines, priorityLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_targetVIP"), leftLabel); //target proximity"
@@ -1944,8 +2182,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["targetWeightAttackVIP"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.targetWeightAttackVIP = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.targetWeightAttackVIP = (float)field.CurrentValue;
                     }
 
                     GUI.Label(LabelRect(++priorityLines, priorityLabelWidth), StringUtils.Localize("#LOC_BDArmory_WMWindow_targetUncontrolled"), leftLabel); //target controllable
@@ -1957,8 +2195,8 @@ namespace BDArmory.UI
                     else
                     {
                         var field = textNumFields["targetWeightUncontrolled"];
-                        field.tryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
-                        OnGUIWM.targetWeightUncontrolled = (float)field.currentValue;
+                        field.TryParseValue(GUI.TextField(InputFieldRect(priorityLines, priorityLabelWidth), field.possibleValue, 4, field.style));
+                        OnGUIWM.targetWeightUncontrolled = (float)field.CurrentValue;
                     }
 
                     priorityLines += 1.1f;
@@ -2061,8 +2299,8 @@ namespace BDArmory.UI
                         {
                             if (mr.Current == null) continue;
                             numberOfModules++;
-                            GUIStyle moduleStyle = mr.Current.radarEnabled ? centerLabelBlue : centerLabel;
-                            string label = mr.Current.radarName;
+                            GUIStyle moduleStyle = mr.Current.sensorEnabled ? centerLabelBlue : centerLabel;
+                            string label = mr.Current.sensorName;
                             if (GUI.Button(new Rect(leftIndent, +(moduleLines * entryHeight), columnWidth - 2 * leftIndent, entryHeight),
                                 label, moduleStyle))
                             {
@@ -2075,8 +2313,8 @@ namespace BDArmory.UI
                         {
                             if (mr.Current == null) continue;
                             numberOfModules++;
-                            GUIStyle moduleStyle = mr.Current.irstEnabled ? centerLabelBlue : centerLabel;
-                            string label = mr.Current.IRSTName;
+                            GUIStyle moduleStyle = mr.Current.sensorEnabled ? centerLabelBlue : centerLabel;
+                            string label = mr.Current.sensorName;
                             if (GUI.Button(new Rect(leftIndent, +(moduleLines * entryHeight), columnWidth - 2 * leftIndent, entryHeight),
                                 label, moduleStyle))
                             {
@@ -2209,8 +2447,12 @@ namespace BDArmory.UI
                             GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiTargetNum_desc"), infoLinkStyle, GUILayout.Width(columnWidth - (leftIndent * 4) - 20)); //multiturrets desc
                             GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiMissileTgtNum_desc"), infoLinkStyle, GUILayout.Width(columnWidth - (leftIndent * 4) - 20)); //multiturrets desc
                             GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_WMWindow_MissilesTgt_desc"), infoLinkStyle, GUILayout.Width(columnWidth - (leftIndent * 4) - 20)); //multimissiles desc
+                            GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiTarget_desc"), infoLinkStyle, GUILayout.Width(columnWidth - (leftIndent * 4) - 20)); //advanced multi targeting desc
                             GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_WMWindow_TargetType_desc"), infoLinkStyle, GUILayout.Width(columnWidth - (leftIndent * 4) - 20)); //subsection targeting desc
-                            GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_WMWindow_EngageType_desc"), infoLinkStyle, GUILayout.Width(columnWidth - (leftIndent * 4) - 20)); //engagement toggles desc
+                            GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_WMWindow_AdvancedTurrets_desc"), infoLinkStyle, GUILayout.Width(columnWidth - (leftIndent * 4) - 20)); //subsection turret targeting desc
+                            GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_WMWindow_AdvancedTurretTgts_desc"), infoLinkStyle, GUILayout.Width(columnWidth - (leftIndent * 4) - 20)); //subsection turret targeting desc
+                            GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_WMWindow_AdvancedTurretTgts_desc"), infoLinkStyle, GUILayout.Width(columnWidth - (leftIndent * 4) - 20)); //subsection turret targeting desc
+                            GUILayout.Label(StringUtils.Localize("#LOC_BDArmory_WMWindow_MissileYield_desc"), infoLinkStyle, GUILayout.Width(columnWidth - (leftIndent * 4) - 20)); //engagement toggles desc
                         }
                         if (showPriorities)
                         {
@@ -2257,7 +2499,7 @@ namespace BDArmory.UI
             WindowRectToolbar.height = toolWindowHeight;
             WindowRectToolbar.width = toolWindowWidth;
             numberOfButtons = buttonNumber + 1;
-            GUI.DragWindow();
+            GUIUtils.DragWindow();
             GUIUtils.RepositionWindow(ref WindowRectToolbar, previousWindowHeight);
         }
 #if DEBUG
@@ -2445,7 +2687,7 @@ namespace BDArmory.UI
             return new Rect(settingsMargin + pos * (settingsWidth - 2f * settingsMargin) / 3f, line * settingsLineHeight, span * (settingsWidth - 2f * settingsMargin) / 3f, settingsLineHeight);
         }
 
-        Rect SQuarterRect(float line, int pos, int span = 1)
+        Rect SQuarterRect(float line, float pos, float span = 1)
         {
             return new Rect(settingsMargin + (pos % 4) * (settingsWidth - 2f * settingsMargin) / 4f, (line + (int)(pos / 4)) * settingsLineHeight, span * (settingsWidth - 2f * settingsMargin) / 4f, settingsLineHeight);
         }
@@ -2490,9 +2732,6 @@ namespace BDArmory.UI
         bool editKeys;
         bool scalingUI = false;
         float oldUIScale = 1;
-#if DEBUG
-        // int debug_numRaycasts = 4;
-#endif
 
         void SetupSettingsSize()
         {
@@ -2625,6 +2864,8 @@ namespace BDArmory.UI
                     BDArmorySettings.DISPLAY_COMPETITION_STATUS_WITH_HIDDEN_UI = GUI.Toggle(SLeftRect(++line, 1), BDArmorySettings.DISPLAY_COMPETITION_STATUS_WITH_HIDDEN_UI, StringUtils.Localize("#LOC_BDArmory_Settings_DisplayCompetitionStatusHiddenUI"));
                 }
                 BDArmorySettings.CAMERA_SWITCH_INCLUDE_MISSILES = GUI.Toggle(SLeftRect(++line), BDArmorySettings.CAMERA_SWITCH_INCLUDE_MISSILES, StringUtils.Localize("#LOC_BDArmory_Settings_CameraSwitchIncludeMissiles"));
+                if (BDArmorySettings.DISABLE_KERBAL_SUIT_SELECTION != (BDArmorySettings.DISABLE_KERBAL_SUIT_SELECTION = GUI.Toggle(SRightRect(line), BDArmorySettings.DISABLE_KERBAL_SUIT_SELECTION, StringUtils.Localize("#LOC_BDArmory_Settings_DisableKerbalSuitSelector"))))
+                    KerbalSuitSelector.EnableKerbalSuitSelection(!BDArmorySettings.DISABLE_KERBAL_SUIT_SELECTION);
                 if (HighLogic.LoadedSceneIsEditor && BDArmorySettings.ADVANCED_USER_SETTINGS)
                 {
                     if (BDArmorySettings.SHOW_CATEGORIES != (BDArmorySettings.SHOW_CATEGORIES = GUI.Toggle(SLeftRect(++line), BDArmorySettings.SHOW_CATEGORIES, StringUtils.Localize("#LOC_BDArmory_Settings_ShowEditorSubcategories"))))//"Show Editor Subcategories"
@@ -2634,6 +2875,26 @@ namespace BDArmory.UI
                     if (BDArmorySettings.AUTOCATEGORIZE_PARTS != (BDArmorySettings.AUTOCATEGORIZE_PARTS = GUI.Toggle(SRightRect(line), BDArmorySettings.AUTOCATEGORIZE_PARTS, StringUtils.Localize("#LOC_BDArmory_Settings_AutocategorizeParts"))))//"Autocategorize Parts"
                     {
                         KSP.UI.Screens.PartCategorizer.Instance.editorPartList.Refresh();
+                    }
+                    if (BDArmorySettings.ARMOR_ADJUSTING_SIZE_MOVES_CHILDREN != (BDArmorySettings.ARMOR_ADJUSTING_SIZE_MOVES_CHILDREN = GUI.Toggle(SLineRect(++line), BDArmorySettings.ARMOR_ADJUSTING_SIZE_MOVES_CHILDREN, StringUtils.Localize("#LOC_BDArmory_Settings_ArmorAdjustingSizeMovesChildren"))))
+                    {
+                        if (HighLogic.LoadedSceneIsEditor)
+                        {
+                            var ship = EditorLogic.fetch.ship;
+                            if (ship != null)
+                            {
+                                foreach(var part in ship.Parts)
+                                {
+                                    var adjustableArmor = part.GetComponent<BDAdjustableArmor>();
+                                    if (adjustableArmor == null) continue;
+                                    adjustableArmor.SetMoveChildPartsVisibility(BDArmorySettings.ARMOR_ADJUSTING_SIZE_MOVES_CHILDREN);
+                                }
+                            }
+                        }
+                    }
+                    if (BDArmorySettings.ARMOR_ADJUSTING_SIZE_MOVES_CHILDREN)
+                    {
+                        BDArmorySettings.ARMOR_ADJUSTING_THICKNESS_MOVES_CHILDREN = GUI.Toggle(SLeftRect(++line, 1), BDArmorySettings.ARMOR_ADJUSTING_THICKNESS_MOVES_CHILDREN, StringUtils.Localize("#LOC_BDArmory_Settings_ArmorAdjustingThicknessMovesChildren"));
                     }
                 }
 
@@ -2679,6 +2940,10 @@ namespace BDArmory.UI
                     {
                         BDArmorySettings.DEBUG_TELEMETRY = GUI.Toggle(SQuarterRect(++line, 0, 2), BDArmorySettings.DEBUG_TELEMETRY, StringUtils.Localize("#LOC_BDArmory_Settings_DebugTelemetry"));//"On-Screen Telemetry"
                         BDArmorySettings.DEBUG_LINES = GUI.Toggle(SQuarterRect(line, 2), BDArmorySettings.DEBUG_LINES, StringUtils.Localize("#LOC_BDArmory_Settings_DebugLines"));//"Debug Lines"
+                        if (GUI.Button(SQuarterRect(line, 3, 0.85f), StringUtils.Localize("#LOC_BDArmory_Settings_DebugMarker")))
+                        {
+                            Debug.LogWarning($"[BDArmory] DEBUG DEBUG DEBUG at time {Time.time}s (MET: {KSPUtil.PrintTimeStamp(FlightLogger.met, true, true)})");
+                        }
                         BDArmorySettings.DEBUG_WEAPONS = GUI.Toggle(SQuarterRect(++line, 0), BDArmorySettings.DEBUG_WEAPONS, StringUtils.Localize("#LOC_BDArmory_Settings_DebugWeapons"));//"Debug Weapons"
                         BDArmorySettings.DEBUG_MISSILES = GUI.Toggle(SQuarterRect(line, 1), BDArmorySettings.DEBUG_MISSILES, StringUtils.Localize("#LOC_BDArmory_Settings_DebugMissiles"));//"Debug Missiles"
                         BDArmorySettings.DEBUG_ARMOR = GUI.Toggle(SQuarterRect(line, 2), BDArmorySettings.DEBUG_ARMOR, StringUtils.Localize("#LOC_BDArmory_Settings_DebugArmor"));//"Debug Armor"
@@ -2702,19 +2967,19 @@ namespace BDArmory.UI
                             BDAEditorTools.dumpParts();
                         }
                     }
-#if DEBUG  // Only visible when compiled in Debug configuration.
+#if BENCHMARK  // Only visible when compiled with benchmarking.
                     if (BDArmorySettings.DEBUG_SETTINGS_TOGGLE)
                     {
-                        // GUI.Label(SLeftSliderRect(++line), $"Outer loops N ({PROF_N}):");
-                        // if (PROF_N_pow != (PROF_N_pow = Mathf.RoundToInt(GUI.HorizontalSlider(SRightSliderRect(line), PROF_N_pow, 0, 8))))
-                        // {
-                        //     PROF_N = Mathf.RoundToInt(Mathf.Pow(10, PROF_N_pow));
-                        // }
-                        // GUI.Label(SLeftSliderRect(++line), $"Inner loops n ({PROF_n}):");
-                        // if (PROF_n_pow != (PROF_n_pow = Mathf.RoundToInt(GUI.HorizontalSlider(SRightSliderRect(line), PROF_n_pow, 0, 6))))
-                        // {
-                        //     PROF_n = Mathf.RoundToInt(Mathf.Pow(10, PROF_n_pow));
-                        // }
+                        GUI.Label(SLeftSliderRect(++line), $"Outer loops N ({PROF_N}):");
+                        if (PROF_N_pow != (PROF_N_pow = Mathf.RoundToInt(GUI.HorizontalSlider(SRightSliderRect(line), PROF_N_pow, 0, 8))))
+                        {
+                            PROF_N = Mathf.RoundToInt(Mathf.Pow(10, PROF_N_pow));
+                        }
+                        GUI.Label(SLeftSliderRect(++line), $"Inner loops n ({PROF_n}):");
+                        if (PROF_n_pow != (PROF_n_pow = Mathf.RoundToInt(GUI.HorizontalSlider(SRightSliderRect(line), PROF_n_pow, 0, 6))))
+                        {
+                            PROF_n = Mathf.RoundToInt(Mathf.Pow(10, PROF_n_pow));
+                        }
 
                         // if (GUI.Button(SLineRect(++line), "Test ActiveController")) TestActiveController();
                         // if (BDArmorySettings.DEBUG_OTHER && GUI.Button(SLineRect(++line), "Dump VesselModuleRegistry") && FlightGlobals.ActiveVessel != null) { VesselModuleRegistry.Instance.DumpRegistriesFor(FlightGlobals.ActiveVessel); }
@@ -2744,6 +3009,7 @@ namespace BDArmory.UI
                         //     Debug.Log($"DEBUG Bounds viewed from Camera: {b}");
                         //     // TestBounds();
                         // }
+                        // if (GUI.Button(SLineRect(++line), "Test V3 vs V3d")) TestVector3vsVector3d();
                         // if (GUI.Button(SLineRect(++line), "Test Angle")) TestAngle();
                         // if (GUI.Button(SLineRect(++line), "Test Abs")) TestAbs();
                         // if (GUI.Button(SLineRect(++line), "Test \"up\"")) TestUp();
@@ -3098,6 +3364,85 @@ namespace BDArmory.UI
                         //     dMass = -EditorLogic.fetch.ship.parts.SelectMany(p => p.Resources, (p, r) => r).Select(res => (float)res.amount * res.info.density).Sum();
                         //     Debug.Log($"DEBUG dMass: {dMass}");
                         // }
+                        //if (GUI.Button(SLineRect(++line), "Test GetWorldAlignedVector")) // Test TransformDirection vs. Rotation
+                        //{
+                        //    TargetInfo test = FlightGlobals.ActiveVessel.gameObject.GetComponent<TargetInfo>();
+                        //    Vector3 oneVec = Vector3.one;
+                        //    Vector3 testVec;
+                        //    float testFloat = 0;
+                        //    int iters = 10000000;
+                        //    var watch = new System.Diagnostics.Stopwatch();
+                        //    float μsResolution = 1e6f / System.Diagnostics.Stopwatch.Frequency;
+                        //    var tic = Time.realtimeSinceStartup;
+                        //    watch.Reset(); watch.Start();
+                        //    for (int i = 0; i < iters; ++i)
+                        //    {
+                        //        testVec = test.GetWorldAlignedVector(UnityEngine.Random.onUnitSphere);
+                        //        testFloat += Vector3.Dot(oneVec, testVec);
+                        //    }
+                        //    watch.Stop();
+                        //    var dt = Time.realtimeSinceStartup - tic;
+                        //    Debug.Log($"DEBUG WorldAligned TransformDirection:  {dt / iters:G3}s/iter {watch.ElapsedTicks * μsResolution / iters:G3}ns, testFloat: {testFloat}");
+                        //    tic = Time.realtimeSinceStartup;
+                        //    watch.Reset(); watch.Start();
+                        //    for (int i = 0; i < iters; ++i)
+                        //    {
+                        //        testVec = test.GetWorldAlignedVectorAlt(UnityEngine.Random.onUnitSphere);
+                        //        testFloat += Vector3.Dot(oneVec, testVec);
+                        //    }
+                        //    watch.Stop();
+                        //    dt = Time.realtimeSinceStartup - tic;
+                        //    Debug.Log($"DEBUG WorldAligned Rot. Cached:         {dt / iters:G3}s/iter {watch.ElapsedTicks * μsResolution / iters:G3}ns, testFloat: {testFloat}");
+                        //    tic = Time.realtimeSinceStartup;
+                        //    watch.Reset(); watch.Start();
+                        //    for (int i = 0; i < iters; ++i)
+                        //    {
+                        //        testVec = test.GetWorldAlignedVectorAlt2(UnityEngine.Random.onUnitSphere);
+                        //        testFloat += Vector3.Dot(oneVec, testVec);
+                        //    }
+                        //    watch.Stop();
+                        //    dt = Time.realtimeSinceStartup - tic;
+                        //    Debug.Log($"DEBUG WorldAlignedAlt Rot. Non-Cached:  {dt / iters:G3}s/iter {watch.ElapsedTicks * μsResolution / iters:G3}ns, testFloat: {testFloat}");
+                        //}
+                        //if (GUI.Button(SLineRect(++line), "Test Gaussian")) // Test TransformDirection vs. Rotation
+                        //{
+                        //    float testDev = 0;
+                        //    int iters = 10000000;
+                        //    var watch = new System.Diagnostics.Stopwatch();
+                        //    float μsResolution = 1e6f / System.Diagnostics.Stopwatch.Frequency;
+                        //    var tic = Time.realtimeSinceStartup;
+                        //    watch.Reset(); watch.Start();
+                        //    for (int i = 0; i < iters; ++i)
+                        //    {
+                        //        float curr = VectorUtils.GaussianQuant();
+                        //        testDev += curr * curr;
+                        //    }
+                        //    watch.Stop();
+                        //    var dt = Time.realtimeSinceStartup - tic;
+                        //    Debug.Log($"DEBUG GaussianQuant:    {dt / iters:G3}s/iter {watch.ElapsedTicks * μsResolution / iters:G3}ns, testDev: {BDAMath.Sqrt(testDev / iters)}");
+                        //    testDev = 0f;
+                        //    tic = Time.realtimeSinceStartup;
+                        //    watch.Reset(); watch.Start();
+                        //    for (int i = 0; i < iters; ++i)
+                        //    {
+                        //        float curr = VectorUtils.Gaussian();
+                        //        testDev += curr * curr;
+                        //    }
+                        //    watch.Stop();
+                        //    dt = Time.realtimeSinceStartup - tic;
+                        //    Debug.Log($"DEBUG Gaussian:         {dt / iters:G3}s/iter {watch.ElapsedTicks * μsResolution / iters:G3}ns, testDev: {BDAMath.Sqrt(testDev / iters)}");
+                        //    testDev = 0f;
+                        //    tic = Time.realtimeSinceStartup;
+                        //    watch.Reset(); watch.Start();
+                        //    for (int i = 0; i < iters; ++i)
+                        //    {
+                        //        float curr = VectorUtils.GaussianQuant();
+                        //        testDev += curr * curr;
+                        //    }
+                        //    watch.Stop();
+                        //    dt = Time.realtimeSinceStartup - tic;
+                        //    Debug.Log($"DEBUG GaussianQuant:    {dt / iters:G3}s/iter {watch.ElapsedTicks * μsResolution / iters:G3}ns, testDev: {BDAMath.Sqrt(testDev / iters)}");
+                        //}
                     }
 #endif
                 }
@@ -3352,6 +3697,20 @@ namespace BDArmory.UI
                 if (BDArmorySettings.MAX_ARMOR_LIMIT != (BDArmorySettings.MAX_ARMOR_LIMIT = Mathf.RoundToInt(GUI.HorizontalSlider(SRightSliderRect(line), BDArmorySettings.MAX_ARMOR_LIMIT, -1, 100))))
                 {
                     if (HighLogic.LoadedSceneIsEditor && EditorLogic.fetch.ship is not null) GameEvents.onEditorShipModified.Fire(EditorLogic.fetch.ship);
+                }
+
+                if (BDArmorySettings.ADVANCED_USER_SETTINGS)
+                {
+                    GUI.Label(SLeftSliderRect(++line), $"{StringUtils.Localize("#LOC_BDArmory_Settings_DebrisCleanUpDelay")}:  ({BDArmorySettings.DEBRIS_CLEANUP_DELAY}s)", leftLabel); // Debris Clean-up delay
+                    BDArmorySettings.DEBRIS_CLEANUP_DELAY = Mathf.Round(GUI.HorizontalSlider(SRightSliderRect(line), BDArmorySettings.DEBRIS_CLEANUP_DELAY, 1f, 60f));
+
+                    GUI.Label(SLeftSliderRect(++line), $"{StringUtils.Localize("#LOC_BDArmory_Settings_CompetitionNonCompetitorRemovalDelay")}:  ({(BDArmorySettings.COMPETITION_NONCOMPETITOR_REMOVAL_DELAY > 60 ? StringUtils.Localize("#LOC_BDArmory_Generic_Off") : BDArmorySettings.COMPETITION_NONCOMPETITOR_REMOVAL_DELAY + "s")})", leftLabel); // Non-competitor removal frequency
+                    BDArmorySettings.COMPETITION_NONCOMPETITOR_REMOVAL_DELAY = Mathf.Round(GUI.HorizontalSlider(SRightSliderRect(line), BDArmorySettings.COMPETITION_NONCOMPETITOR_REMOVAL_DELAY, 1f, 61f));
+                    if (BDACompetitionMode.Instance is not null)
+                    {
+                        if (GUI.Button(SLineThirdRect(++line, 0), StringUtils.Localize("#LOC_BDArmory_Settings_ClearDebrisNow"))) BDACompetitionMode.Instance.RemoveDebrisNow();
+                        if (GUI.Button(SLineThirdRect(line, 1, 2), StringUtils.Localize(BDACompetitionMode.Instance.CleanDebrisAlways ? "#LOC_BDArmory_Settings_ClearDebrisAlways" : "#LOC_BDArmory_Settings_ClearDebrisDuringCompetitions"))) BDACompetitionMode.Instance.CleanDebrisAlways = !BDACompetitionMode.Instance.CleanDebrisAlways;
+                    }
                 }
 
                 line += 0.5f;
@@ -4108,14 +4467,6 @@ namespace BDArmory.UI
 
                 BDArmorySettings.COMPETITION_START_DESPITE_FAILURES = GUI.Toggle(SLineRect(++line), BDArmorySettings.COMPETITION_START_DESPITE_FAILURES, StringUtils.Localize("#LOC_BDArmory_Settings_CompetitionStartDespiteFailures"));
 
-                if (BDArmorySettings.ADVANCED_USER_SETTINGS)
-                {
-                    GUI.Label(SLeftSliderRect(++line), $"{StringUtils.Localize("#LOC_BDArmory_Settings_DebrisCleanUpDelay")}:  ({BDArmorySettings.DEBRIS_CLEANUP_DELAY}s)", leftLabel); // Debris Clean-up delay
-                    BDArmorySettings.DEBRIS_CLEANUP_DELAY = Mathf.Round(GUI.HorizontalSlider(SRightSliderRect(line), BDArmorySettings.DEBRIS_CLEANUP_DELAY, 1f, 60f));
-
-                    GUI.Label(SLeftSliderRect(++line), $"{StringUtils.Localize("#LOC_BDArmory_Settings_CompetitionNonCompetitorRemovalDelay")}:  ({(BDArmorySettings.COMPETITION_NONCOMPETITOR_REMOVAL_DELAY > 60 ? StringUtils.Localize("#LOC_BDArmory_Generic_Off") : BDArmorySettings.COMPETITION_NONCOMPETITOR_REMOVAL_DELAY + "s")})", leftLabel); // Non-competitor removal frequency
-                    BDArmorySettings.COMPETITION_NONCOMPETITOR_REMOVAL_DELAY = Mathf.Round(GUI.HorizontalSlider(SRightSliderRect(line), BDArmorySettings.COMPETITION_NONCOMPETITOR_REMOVAL_DELAY, 1f, 61f));
-                }
                 GUI.Label(SLeftSliderRect(++line), $"{StringUtils.Localize("#LOC_BDArmory_Settings_CompetitionDuration")}: ({(BDArmorySettings.COMPETITION_DURATION > 0 ? BDArmorySettings.COMPETITION_DURATION + (BDArmorySettings.COMPETITION_DURATION > 1 ? " mins" : " min") : "Unlimited")})", leftLabel);
                 BDArmorySettings.COMPETITION_DURATION = Mathf.RoundToInt(GUI.HorizontalSlider(SRightSliderRect(line), BDArmorySettings.COMPETITION_DURATION, 0f, 15f));
                 if (BDArmorySettings.ADVANCED_USER_SETTINGS)
@@ -4366,7 +4717,7 @@ namespace BDArmory.UI
             line += 1.5f; // Bottom internal margin
             settingsHeight = (line * settingsLineHeight);
             WindowRectSettings.height = settingsHeight;
-            GUI.DragWindow();
+            GUIUtils.DragWindow();
             if (!scalingUI) GUIUtils.RepositionWindow(ref WindowRectSettings);
             GUIUtils.UseMouseEventInRect(WindowRectSettings);
         }
@@ -4408,6 +4759,7 @@ namespace BDArmory.UI
         }
 
         private static Vector2 _displayViewerPosition = Vector2.zero;
+        static int numInputSections = 0;
 
         void InputSettings()
         {
@@ -4421,9 +4773,10 @@ namespace BDArmory.UI
             settingsWidth = origSettingsWidth - 2 * settingsMargin;
             settingsHeight = origSettingsHeight - 100;
             Rect viewRect = new Rect(2, 20, settingsWidth + GUI.skin.verticalScrollbar.fixedWidth, settingsHeight);
-            Rect scrollerRect = new Rect(0, 0, settingsWidth - GUI.skin.verticalScrollbar.fixedWidth - 1, inputFields != null ? (inputFields.Length + 2 * 9) * settingsLineHeight : settingsHeight);
+            Rect scrollerRect = new Rect(0, 0, settingsWidth - GUI.skin.verticalScrollbar.fixedWidth - 1, inputFields != null ? (inputFields.Length + 2 * numInputSections) * settingsLineHeight : settingsHeight);
 
             _displayViewerPosition = GUI.BeginScrollView(viewRect, _displayViewerPosition, scrollerRect, false, true);
+            numInputSections = 0;
 
 #if DEBUG
             GUI.Label(SLineRect(line++), $"- {StringUtils.Localize("#LOC_BDArmory_Settings_DebugSettingsToggle")} -", centerLabel); //Debugging
@@ -4460,7 +4813,7 @@ namespace BDArmory.UI
             ++line;
 
             GUI.Label(SLineRect(line++), $"- {StringUtils.Localize("#LOC_BDArmory_InputSettings_TemporarilyShowMouse")} -", centerLabel);//Temporarily Show Mouse
-            InputSettingsList("SHOW_MOUSE", ref inputID, ref line);
+            InputSettingsList("TEMPORARILY_SHOW_MOUSE", ref inputID, ref line);
             ++line;
             GUI.EndScrollView();
 
@@ -4482,6 +4835,7 @@ namespace BDArmory.UI
         {
             if (inputFields != null)
             {
+                ++numInputSections;
                 for (int i = 0; i < inputFields.Length; i++)
                 {
                     string fieldName = inputFields[i].Name;
@@ -4679,9 +5033,10 @@ namespace BDArmory.UI
             gzStream.Write(tsLogBytes, 0, tsLogBytes.Length);
         }
         #endregion
-#if DEBUG
-        // static int PROF_N_pow = 3, PROF_n_pow = 4;
+#if BENCHMARK
+        static int PROF_N_pow = 3, PROF_n_pow = 4;
         static int PROF_N = 1000, PROF_n = 10000;
+        // int debug_numRaycasts = 4;
         IEnumerator TestVesselPositionTiming()
         {
             var wait = new WaitForFixedUpdate();
@@ -4752,7 +5107,7 @@ namespace BDArmory.UI
             var tic = Time.realtimeSinceStartup;
             string result = "";
             for (int i = 0; i < N; ++i)
-                result = Localizer.Format("#LOC_BDArmory_Settings_GUIBackgroundOpacity");
+                result = KSP.Localization.Localizer.Format("#LOC_BDArmory_Settings_GUIBackgroundOpacity");
             var dt = Time.realtimeSinceStartup - tic;
             Debug.Log($"DEBUG Result {result} with Localizer.Format took {dt / N:G3}s");
             yield return null;
@@ -4994,6 +5349,46 @@ namespace BDArmory.UI
                 }
             };
             Debug.Log($"DEBUG Multiple AI type selection took {ProfileFunc(func, PROF_N) / PROF_n:G3}μs to give {pilotAI}, {surfaceAI}, {vtolAI}, {orbitalAI}");
+        }
+
+        public static void TestVector3vsVector3d()
+        {
+            Vector3 v1 = UnityEngine.Random.onUnitSphere, v2 = UnityEngine.Random.onUnitSphere, v = default;
+            Vector3d d1 = v1, d2 = v2, d = default;
+            var watch = new System.Diagnostics.Stopwatch();
+            float μsResolution = 1e6f / System.Diagnostics.Stopwatch.Frequency;
+            Debug.Log($"DEBUG Clock resolution: {μsResolution}μs, {PROF_N} outer loops, {PROF_n} inner loops");
+            var func = [MethodImpl(MethodImplOptions.AggressiveInlining)] () => { for (int i = 0; i < PROF_n; ++i) { v = v1 + v2; } };
+            Debug.Log($"DEBUG Vector3+ took {ProfileFunc(func, PROF_N) / PROF_n:G3}μs to give {v.ToString("F8")}");
+            func = [MethodImpl(MethodImplOptions.AggressiveInlining)] () => { for (int i = 0; i < PROF_n; ++i) { d = d1 + d2; } };
+            Debug.Log($"DEBUG Vector3d+ took {ProfileFunc(func, PROF_N) / PROF_n:G3}μs to give {d.ToString("F8")}");
+            func = [MethodImpl(MethodImplOptions.AggressiveInlining)] () => { for (int i = 0; i < PROF_n; ++i) { v = v1 - v2; } };
+            Debug.Log($"DEBUG Vector3- took {ProfileFunc(func, PROF_N) / PROF_n:G3}μs to give {v.ToString("F8")}");
+            func = [MethodImpl(MethodImplOptions.AggressiveInlining)] () => { for (int i = 0; i < PROF_n; ++i) { d = d1 - d2; } };
+            Debug.Log($"DEBUG Vector3d- took {ProfileFunc(func, PROF_N) / PROF_n:G3}μs to give {d.ToString("F8")}");
+            func = [MethodImpl(MethodImplOptions.AggressiveInlining)] () => { for (int i = 0; i < PROF_n; ++i) { v = v1 * 0.5f; } };
+            Debug.Log($"DEBUG Vector3* took {ProfileFunc(func, PROF_N) / PROF_n:G3}μs to give {v.ToString("F8")}");
+            func = [MethodImpl(MethodImplOptions.AggressiveInlining)] () => { for (int i = 0; i < PROF_n; ++i) { d = d1 * 0.5f; } };
+            Debug.Log($"DEBUG Vector3d* took {ProfileFunc(func, PROF_N) / PROF_n:G3}μs to give {d.ToString("F8")}");
+            func = [MethodImpl(MethodImplOptions.AggressiveInlining)] () => { for (int i = 0; i < PROF_n; ++i) { v = v1 / 2f; } };
+            Debug.Log($"DEBUG Vector3/ took {ProfileFunc(func, PROF_N) / PROF_n:G3}μs to give {v.ToString("F8")}");
+            func = [MethodImpl(MethodImplOptions.AggressiveInlining)] () => { for (int i = 0; i < PROF_n; ++i) { d = d1 / 2f; } };
+            Debug.Log($"DEBUG Vector3d/ took {ProfileFunc(func, PROF_N) / PROF_n:G3}μs to give {d.ToString("F8")}");
+            float f = 0;
+            func = [MethodImpl(MethodImplOptions.AggressiveInlining)] () => { for (int i = 0; i < PROF_n; ++i) { f = Vector3.Dot(v1, v2); } };
+            Debug.Log($"DEBUG Vector3.Dot took {ProfileFunc(func, PROF_N) / PROF_n:G3}μs to give {f}");
+            func = [MethodImpl(MethodImplOptions.AggressiveInlining)] () => { for (int i = 0; i < PROF_n; ++i) { f = (float)Vector3d.Dot(d1, d2); } };
+            Debug.Log($"DEBUG (float)Vector3d.Dot took {ProfileFunc(func, PROF_N) / PROF_n:G3}μs to give {f}");
+            func = [MethodImpl(MethodImplOptions.AggressiveInlining)] () => { for (int i = 0; i < PROF_n; ++i) { f = (float)Vector3d.Dot(v1, v2); } };
+            Debug.Log($"DEBUG (float)Vector3d.Dot with conversion from Vector3 took {ProfileFunc(func, PROF_N) / PROF_n:G3}μs to give {f}");
+            func = [MethodImpl(MethodImplOptions.AggressiveInlining)] () => { for (int i = 0; i < PROF_n; ++i) { f = v1.magnitude; } };
+            Debug.Log($"DEBUG Vector3.magnitude took {ProfileFunc(func, PROF_N) / PROF_n:G3}μs to give {f}");
+            func = [MethodImpl(MethodImplOptions.AggressiveInlining)] () => { for (int i = 0; i < PROF_n; ++i) { f = (float)d1.magnitude; } };
+            Debug.Log($"DEBUG (float)Vector3d.magnitude took {ProfileFunc(func, PROF_N) / PROF_n:G3}μs to give {f}");
+            func = [MethodImpl(MethodImplOptions.AggressiveInlining)] () => { for (int i = 0; i < PROF_n; ++i) { f = v1.sqrMagnitude; } };
+            Debug.Log($"DEBUG Vector3.sqrMagnitude took {ProfileFunc(func, PROF_N) / PROF_n:G3}μs to give {f}");
+            func = [MethodImpl(MethodImplOptions.AggressiveInlining)] () => { for (int i = 0; i < PROF_n; ++i) { f = (float)d1.sqrMagnitude; } };
+            Debug.Log($"DEBUG (float)Vector3d.sqrMagnitude took {ProfileFunc(func, PROF_N) / PROF_n:G3}μs to give {f}");
         }
 
         public static void TestAbs()

@@ -16,7 +16,7 @@ using System.Collections.Generic;
 
 namespace BDArmory.Weapons
 {
-    class BDModuleNuke : PartModule
+    class BDModuleNuke : BDAPartModule
     {
         //[KSPField(isPersistant = true, guiActive = true, guiName = "WARNING: Reactor Safeties:", guiActiveEditor = false), UI_Label(affectSymCounterparts = UI_Scene.All, scene = UI_Scene.All)]//Weapon Name
         //public string status = "OFFLINE";
@@ -76,6 +76,9 @@ namespace BDArmory.Weapons
         [KSPField(isPersistant = true)]
         public string reportingName = "Reactor Containment Failure";
 
+        [KSPField(guiActive = true, guiActiveEditor = false, guiName = "#LOC_BDArmory_Status")]//Status
+        public string guiStatusString = "DISARMED";
+
         MissileLauncher missile;
         public MissileLauncher Launcher
         {
@@ -98,6 +101,41 @@ namespace BDArmory.Weapons
             }
         }
         bool hasCheckedEngineCore = false; // Only check once, it's not going to change.
+
+        bool Armed = false;
+
+        [KSPEvent(guiName = "Arm Warhead", guiActive = true, active = true)]
+        public void Arm()
+        {
+            Armed = !Armed;
+            if (Armed)
+            {
+                guiStatusString = StringUtils.Localize("#LOC_BDArmory_WMWindow_ArmedText_ARMED");
+                Events[nameof(Arm)].guiName = StringUtils.Localize("#LOC_BDArmory_Warhead_Disarm");
+            }
+            else
+            {
+                guiStatusString = StringUtils.Localize("#LOC_BDArmory_WMWindow_ArmedText_DisArmed");
+                Events[nameof(Arm)].guiName = StringUtils.Localize("#LOC_BDArmory_Warhead_Arm");
+            }
+        }
+        [KSPAction("Arm")]
+        public void ArmAG(KSPActionParam param)
+        {
+            if (!Armed) Arm();
+        }
+
+        [KSPEvent(guiName = "Detonate", guiActive = true, active = true)]
+        public void DetonateEvent()
+        {
+            if (Armed) Detonate();
+        }
+        [KSPAction("Detonate")]
+        public void DetonateAG(KSPActionParam param)
+        {
+            if (Armed) Detonate();
+        }
+
         public void Start()
         {
             if (HighLogic.LoadedSceneIsFlight)
@@ -112,13 +150,15 @@ namespace BDArmory.Weapons
                         }
                         part.force_activate();
                     }
+                    // Fields[nameof(status)].guiActive = false;
+                    // Fields[nameof(status)].guiActiveEditor = false;
                 }
                 else
                 {
-                    //Fields["status"].guiActive = false;
-                    // Fields["fuelleft"].guiActive = false;
-                    //Fields["status"].guiActiveEditor = false;
-                    // Fields["fuelleft"].guiActiveEditor = false;
+                    //Fields[nameof(status)].guiActive = false;
+                    // Fields[nameof(fuelleft)].guiActive = false;
+                    //Fields[nameof(status)].guiActiveEditor = false;
+                    // Fields[nameof(fuelleft)].guiActiveEditor = false;
                 }
                 Sourcevessel = part.vessel.GetName();
 
@@ -185,6 +225,7 @@ namespace BDArmory.Weapons
                         }
                     }
                 }
+                if (guiStatusString != "ARMED" && Launcher != null && Launcher.MissileState > MissileBase.MissileStates.Drop) guiStatusString = "ARMED";
             }
         }
 

@@ -1,4 +1,4 @@
-﻿using KSP.Localization;
+using KSP.Localization;
 using System.Collections.Generic;
 using System.Collections;
 using System.Linq;
@@ -13,7 +13,7 @@ using BDArmory.Utils;
 
 namespace BDArmory.Modules
 {
-    public class ModuleHMD : PartModule, IPartCostModifier
+    public class ModuleHMD : BDAPartModule, IPartCostModifier
     {
         public float GetModuleCost(float defaultCost, ModifierStagingSituation situation)
         {
@@ -32,15 +32,14 @@ namespace BDArmory.Modules
             HMD = !HMD;
             if (!HMD)
             {
-                Events["ToggleHMD"].guiName = StringUtils.Localize("#LOC_BDArmory_HMD_On");//"Add HMD"
+                Events[nameof(ToggleHMD)].guiName = StringUtils.Localize("#LOC_BDArmory_HMD_On");//"Add HMD"
                 _HMDCost = 0;
             }
             else
             {
-                Events["ToggleHMD"].guiName = StringUtils.Localize("#LOC_BDArmory_HMD_Off");//"Remove HMD"
-                _HMDCost = BDArmorySettings.HMDCost * part.CrewCapacity;
+                Events[nameof(ToggleHMD)].guiName = StringUtils.Localize("#LOC_BDArmory_HMD_Off");//"Remove HMD"
+                _HMDCost = BDArmorySettings.HMDCost + BDArmorySettings.HMDCostPerSeat * part.CrewCapacity;
             }
-            GUIUtils.RefreshAssociatedWindows(part);
             using (List<Part>.Enumerator pSym = part.symmetryCounterparts.GetEnumerator())
                 while (pSym.MoveNext())
                 {
@@ -53,15 +52,14 @@ namespace BDArmory.Modules
 
                     if (!HMD)
                     {
-                        HMDSym.Events["ToggleHMD"].guiName = StringUtils.Localize("#LOC_BDArmory_HMD_On");//"Enable self-sealing tank"
+                        HMDSym.Events[nameof(ToggleHMD)].guiName = StringUtils.Localize("#LOC_BDArmory_HMD_On");//"Enable self-sealing tank"
                         HMDSym._HMDCost = 0;
                     }
                     else
                     {
-                        HMDSym.Events["ToggleHMD"].guiName = StringUtils.Localize("#LOC_BDArmory_HMD_Off");//"Disable self-sealing tank"
-                        HMDSym._HMDCost = BDArmorySettings.HMDCost * part.CrewCapacity;
+                        HMDSym.Events[nameof(ToggleHMD)].guiName = StringUtils.Localize("#LOC_BDArmory_HMD_Off");//"Disable self-sealing tank"
+                        HMDSym._HMDCost = BDArmorySettings.HMDCost + BDArmorySettings.HMDCostPerSeat * part.CrewCapacity;
                     }
-                    GUIUtils.RefreshAssociatedWindows(pSym.Current);
                 }
             if (HighLogic.LoadedSceneIsEditor && EditorLogic.fetch != null)
                 GameEvents.onEditorShipModified.Fire(EditorLogic.fetch.ship);
@@ -76,20 +74,19 @@ namespace BDArmory.Modules
             {
                 if (cockpit.minimumCrew >= 1)
                 {
-                    Events["ToggleHMD"].guiActiveEditor = true;
+                    Events[nameof(ToggleHMD)].guiActiveEditor = true;
                     if (!HMD)
                     {
-                        Events["ToggleHMD"].guiName = StringUtils.Localize("#LOC_BDArmory_HMD_On");//"Add HMD"
+                        Events[nameof(ToggleHMD)].guiName = StringUtils.Localize("#LOC_BDArmory_HMD_On");//"Add HMD"
                     }
                     else
                     {
-                        Events["ToggleHMD"].guiName = StringUtils.Localize("#LOC_BDArmory_HMD_Off");//"Remove HMD"
-                        _HMDCost = BDArmorySettings.HMDCost * part.CrewCapacity;
+                        Events[nameof(ToggleHMD)].guiName = StringUtils.Localize("#LOC_BDArmory_HMD_Off");//"Remove HMD"
+                        _HMDCost = BDArmorySettings.HMDCost + BDArmorySettings.HMDCostPerSeat * part.CrewCapacity;
                     }
                 }
                 else part.RemoveModule(this); //don't assign to drone cores
             }
-            GUIUtils.RefreshAssociatedWindows(part);
             if (HighLogic.LoadedSceneIsEditor && EditorLogic.fetch != null)
                 GameEvents.onEditorShipModified.Fire(EditorLogic.fetch.ship);
             if (HighLogic.LoadedSceneIsFlight)

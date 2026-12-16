@@ -170,7 +170,7 @@ namespace BDArmory.UI
 
         string[] applyWeaponGroupTo;
         string _applyWeaponGroupTo;
-        int _applyWeaponGroupToIndex = 0;
+        int _applyWeaponGroupToIndex = 1; // Default to symmetric belts.
         protected virtual void OnGUI()
         {
             if (save)
@@ -302,7 +302,7 @@ namespace BDArmory.UI
             height = Mathf.Lerp(height, (line + labelLines + ammolines) * buttonHeight, 0.15f);
             windowRect.height = height;
 
-            GUI.DragWindow();
+            GUIUtils.DragWindow();
             GUIUtils.RepositionWindow(ref windowRect);
         }
 

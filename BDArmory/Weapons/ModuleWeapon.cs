@@ -18,7 +18,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text;
-using UniLinq;
+using System.Linq;
 using UnityEngine;
 using static BDArmory.Bullets.PooledBullet;
 
@@ -103,7 +103,7 @@ namespace BDArmory.Weapons
         private float fireAnimSpeed = 1;
         //is set when setting up animation so it plays a full animation for each shot (animation speed depends on rate of fire)
 
-        public float bulletBallisticCoefficient;
+        //public float bulletBallisticCoefficient;
 
         public WeaponTypes eWeaponType;
 
@@ -272,6 +272,7 @@ namespace BDArmory.Weapons
         [KSPField] public int turretID = 0;
         public ModuleTurret turret;
         public List<ModuleCustomTurret> customTurret = new List<ModuleCustomTurret>();
+        public Transform customTurretRefTransform;
         public MissileFire WeaponManager
         {
             get
@@ -585,8 +586,8 @@ namespace BDArmory.Weapons
 
         //drag area of the bullet in m^2; equal to Cd * A with A being the frontal area of the bullet; as a first approximation, take Cd to be 0.3
         //bullet mass / bullet drag area.  Used in analytic estimate to speed up code
-        [KSPField]
-        public float bulletDragArea = 1.209675e-5f;
+        //[KSPField]
+        //public float bulletDragArea = 1.209675e-5f;
 
         private BulletInfo bulletInfo;
         private BulletInfo[] bulletInfoList;
@@ -859,7 +860,8 @@ namespace BDArmory.Weapons
         [KSPField(isPersistant = true, guiActive = true, guiName = "#LOC_BDArmory_DefaultDetonationRange", guiActiveEditor = false)]//Fuzed Detonation Range
         public float defaultDetonationRange = 3500; // maxairDetrange works for altitude fuzing, use this for VT fuzing
 
-        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_ProximityFuzeRadius"), UI_FloatRange(minValue = 0f, maxValue = 300f, stepIncrement = 1f, scene = UI_Scene.Editor, affectSymCounterparts = UI_Scene.All)]//Proximity Fuze Radius
+        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_ProximityFuzeRadius"),
+            UI_FloatSemiLogRange(minValue = 1f, maxValue = 1000f, sigFig = 2, withZero = true, scene = UI_Scene.Editor, affectSymCounterparts = UI_Scene.All)]//Proximity Fuze Radius
         public float detonationRange = -1f; // give ability to set proximity range
 
         [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_DetonateAtMinimumDistance"), UI_Toggle(enabledText = "#LOC_BDArmory_Enabled", disabledText = "#LOC_BDArmory_Disabled")]
@@ -880,22 +882,33 @@ namespace BDArmory.Weapons
 
             if (advancedAmmoOption == true)
             {
-                Events["ToggleAmmoConfig"].guiName = StringUtils.Localize("#LOC_BDArmory_advanced");//"Advanced Ammo Config"
-                Events["ConfigAmmo"].guiActive = true;
-                Events["ConfigAmmo"].guiActiveEditor = true;
-                Fields["AmmoTypeNum"].guiActive = false;
-                Fields["AmmoTypeNum"].guiActiveEditor = false;
+                Events[nameof(ToggleAmmoConfig)].guiName = StringUtils.Localize("#LOC_BDArmory_advanced");//"Advanced Ammo Config"
+                Events[nameof(ConfigAmmo)].guiActive = true;
+                Events[nameof(ConfigAmmo)].guiActiveEditor = true;
+                Fields[nameof(AmmoTypeNum)].guiActive = false;
+                Fields[nameof(AmmoTypeNum)].guiActiveEditor = false;
             }
             else
             {
-                Events["ToggleAmmoConfig"].guiName = StringUtils.Localize("#LOC_BDArmory_simple");//"Simple Ammo Config
-                Events["ConfigAmmo"].guiActive = false;
-                Events["ConfigAmmo"].guiActiveEditor = false;
-                Fields["AmmoTypeNum"].guiActive = true;
-                Fields["AmmoTypeNum"].guiActiveEditor = true;
+                Events[nameof(ToggleAmmoConfig)].guiName = StringUtils.Localize("#LOC_BDArmory_simple");//"Simple Ammo Config
+                Events[nameof(ConfigAmmo)].guiActive = false;
+                Events[nameof(ConfigAmmo)].guiActiveEditor = false;
+                Fields[nameof(AmmoTypeNum)].guiActive = true;
+                Fields[nameof(AmmoTypeNum)].guiActiveEditor = true;
                 useCustomBelt = false;
             }
-            GUIUtils.RefreshAssociatedWindows(part);
+            foreach (var sym in part.symmetryCounterparts)
+            {
+                if (sym == null) continue;
+                var wep = sym.GetComponent<ModuleWeapon>();
+                wep.advancedAmmoOption = advancedAmmoOption;
+                wep.Events[nameof(ToggleAmmoConfig)].guiName = Events[nameof(ToggleAmmoConfig)].guiName;
+                wep.Events[nameof(ConfigAmmo)].guiActive = Events[nameof(ConfigAmmo)].guiActive;
+                wep.Events[nameof(ConfigAmmo)].guiActiveEditor = Events[nameof(ConfigAmmo)].guiActiveEditor;
+                wep.Fields[nameof(AmmoTypeNum)].guiActive = Fields[nameof(AmmoTypeNum)].guiActive;
+                wep.Fields[nameof(AmmoTypeNum)].guiActiveEditor = Fields[nameof(AmmoTypeNum)].guiActiveEditor;
+                wep.useCustomBelt = useCustomBelt;
+            }
         }
         [KSPField(advancedTweakable = true, isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_useBelt")]//Using Custom Loadout
         public bool useCustomBelt = false;
@@ -1018,11 +1031,11 @@ namespace BDArmory.Weapons
             useThisWeaponForAim = !useThisWeaponForAim;
             if (useThisWeaponForAim == false)
             {
-                Events["setAimOverride"].guiName = StringUtils.Localize("#LOC_BDArmory_AimOverrideFalse");//"Aim With This Weapon"
+                Events[nameof(setAimOverride)].guiName = StringUtils.Localize("#LOC_BDArmory_AimOverrideFalse");//"Aim With This Weapon"
             }
             else
             {
-                Events["setAimOverride"].guiName = StringUtils.Localize("#LOC_BDArmory_AimOverrideTrue");//"Revert Aim Override"
+                Events[nameof(setAimOverride)].guiName = StringUtils.Localize("#LOC_BDArmory_AimOverrideTrue");//"Revert Aim Override"
                 using (List<Part>.Enumerator craftPart = EditorLogic.fetch.ship.parts.GetEnumerator())
                     while (craftPart.MoveNext())
                     {
@@ -1036,8 +1049,7 @@ namespace BDArmory.Weapons
                                 if (weapon.Current.useThisWeaponForAim)
                                 {
                                     weapon.Current.useThisWeaponForAim = false;
-                                    weapon.Current.Events["setAimOverride"].guiName = StringUtils.Localize("#LOC_BDArmory_AimOverrideFalse");//"Aim With This Weapon"
-                                    GUIUtils.RefreshAssociatedWindows(weapon.Current.part);
+                                    weapon.Current.Events[nameof(setAimOverride)].guiName = StringUtils.Localize("#LOC_BDArmory_AimOverrideFalse");//"Aim With This Weapon"
                                 }
                             }
                     }
@@ -1091,7 +1103,7 @@ namespace BDArmory.Weapons
         bool bindingKey = false;
         IEnumerator BindCustomFireKey()
         {
-            Events["SetCustomFireKey"].guiName = StringUtils.Localize("#LOC_BDArmory_InputSettings_recordedInput");
+            Events[nameof(SetCustomFireKey)].guiName = StringUtils.Localize("#LOC_BDArmory_InputSettings_recordedInput");
             bindingKey = true;
             int id = 0;
             BDKeyBinder.BindKey(id);
@@ -1117,7 +1129,7 @@ namespace BDArmory.Weapons
                 }
                 yield return null;
             }
-            Events["SetCustomFireKey"].guiName = StringUtils.Localize("#LOC_BDArmory_SetCustomFireKey");
+            Events[nameof(SetCustomFireKey)].guiName = StringUtils.Localize("#LOC_BDArmory_SetCustomFireKey");
         }
         public void SetCustomFireKey(string key, bool applySym = true)
         {
@@ -1224,8 +1236,8 @@ namespace BDArmory.Weapons
             part.stagingIconAlwaysShown = true;
             part.stackIconGrouping = StackIconGrouping.SAME_TYPE;
 
-            Events["HideUI"].active = false;
-            Events["ShowUI"].active = true;
+            Events[nameof(HideUI)].active = false;
+            Events[nameof(ShowUI)].active = true;
             ParseWeaponType(weaponType);
 
             // extension for feature_engagementenvelope
@@ -1233,16 +1245,16 @@ namespace BDArmory.Weapons
             if (isAPS)
             {
                 engageMissile = false; //missiles targeted separately from base WM targeting logic, having this is unnecessary and can cause problems with radar slaving
-                Fields["engageMissile"].guiActive = false;
-                Fields["engageMissile"].guiActiveEditor = false;
+                Fields[nameof(engageMissile)].guiActive = false;
+                Fields[nameof(engageMissile)].guiActiveEditor = false;
                 if (!dualModeAPS)
                 {
                     HideEngageOptions();
-                    Events["ShowUI"].active = false;
-                    Events["HideUI"].active = false;
-                    Events["Toggle"].active = false;
-                    Fields["priority"].guiActive = false;
-                    Fields["priority"].guiActiveEditor = false;
+                    Events[nameof(ShowUI)].active = false;
+                    Events[nameof(HideUI)].active = false;
+                    Events[nameof(Toggle)].active = false;
+                    Fields[nameof(priority)].guiActive = false;
+                    Fields[nameof(priority)].guiActiveEditor = false;
                 }
                 ParseAPSType(APSType);
             }
@@ -1274,17 +1286,20 @@ namespace BDArmory.Weapons
                     Debug.LogError($"[BDArmory.ModuleWeapon] {shortName} missing roundsPerMinute field in .cfg! Fix your .cfg!");
                 }
 
-                if (!isChaingun)
-                    roundsPerMinute = baseRPM;
-                else if (roundsPerMinute > baseRPM)
-                    roundsPerMinute = baseRPM;
+                if (eWeaponType != WeaponTypes.Rocket)
+                {
+                    if (!isChaingun)
+                        roundsPerMinute = baseRPM;
+                    else if (roundsPerMinute > baseRPM)
+                        roundsPerMinute = baseRPM;
+                }
             }
             else baseRPM = 3000;
 
             if (roundsPerMinute >= 1500 || (eWeaponType == WeaponTypes.Laser && !pulseLaser))
             {
-                Events["ToggleRipple"].guiActiveEditor = false;
-                Fields["useRippleFire"].guiActiveEditor = false;
+                Events[nameof(ToggleRipple)].guiActiveEditor = false;
+                Fields[nameof(useRippleFire)].guiActiveEditor = false;
                 useRippleFire = false;
                 canRippleFire = false;
                 if (HighLogic.LoadedSceneIsFlight)
@@ -1307,13 +1322,13 @@ namespace BDArmory.Weapons
 
             if (!(isChaingun || eWeaponType == WeaponTypes.Rocket))//disable rocket RoF slider for non rockets
             {
-                Fields["roundsPerMinute"].guiActiveEditor = false;
+                Fields[nameof(roundsPerMinute)].guiActiveEditor = false;
             }
             else
             {
                 try
                 {
-                    UI_FloatRange RPMEditor = (UI_FloatRange)Fields["roundsPerMinute"].uiControlEditor; // FIXME this is throwing an invalid cast for rocket pods sometimes
+                    UI_FloatRange RPMEditor = (UI_FloatRange)Fields[nameof(roundsPerMinute)].uiControlEditor; // FIXME this is throwing an invalid cast for rocket pods sometimes
                     if (isChaingun)
                     {
                         RPMEditor.maxValue = baseRPM;
@@ -1332,44 +1347,44 @@ namespace BDArmory.Weapons
             {
                 if (advancedAmmoOption == true)
                 {
-                    Events["ToggleAmmoConfig"].guiName = StringUtils.Localize("#LOC_BDArmory_advanced");//"Advanced Ammo Config"
-                    Events["ConfigAmmo"].guiActive = true;
-                    Events["ConfigAmmo"].guiActiveEditor = true;
-                    Fields["AmmoTypeNum"].guiActive = false;
-                    Fields["AmmoTypeNum"].guiActiveEditor = false;
+                    Events[nameof(ToggleAmmoConfig)].guiName = StringUtils.Localize("#LOC_BDArmory_advanced");//"Advanced Ammo Config"
+                    Events[nameof(ConfigAmmo)].guiActive = true;
+                    Events[nameof(ConfigAmmo)].guiActiveEditor = true;
+                    Fields[nameof(AmmoTypeNum)].guiActive = false;
+                    Fields[nameof(AmmoTypeNum)].guiActiveEditor = false;
                 }
                 else
                 {
-                    Events["ToggleAmmoConfig"].guiName = StringUtils.Localize("#LOC_BDArmory_simple");//"Simple Ammo Config
-                    Events["ConfigAmmo"].guiActive = false;
-                    Events["ConfigAmmo"].guiActiveEditor = false;
-                    Fields["AmmoTypeNum"].guiActiveEditor = true;
+                    Events[nameof(ToggleAmmoConfig)].guiName = StringUtils.Localize("#LOC_BDArmory_simple");//"Simple Ammo Config
+                    Events[nameof(ConfigAmmo)].guiActive = false;
+                    Events[nameof(ConfigAmmo)].guiActiveEditor = false;
+                    Fields[nameof(AmmoTypeNum)].guiActiveEditor = true;
                     if (!canHotSwap)
-                        Fields["AmmoTypeNum"].guiActive = false;
+                        Fields[nameof(AmmoTypeNum)].guiActive = false;
                     else
-                        Fields["AmmoTypeNum"].guiActive = true;
+                        Fields[nameof(AmmoTypeNum)].guiActive = true;
                 }
-                UI_FloatRange ATrangeEditor = (UI_FloatRange)Fields["AmmoTypeNum"].uiControlEditor;
+                UI_FloatRange ATrangeEditor = (UI_FloatRange)Fields[nameof(AmmoTypeNum)].uiControlEditor;
                 ATrangeEditor.maxValue = (float)ammoList.Count;
                 ATrangeEditor.onFieldChanged = SetupAmmo;
-                UI_FloatRange ATrangeFlight = (UI_FloatRange)Fields["AmmoTypeNum"].uiControlFlight;
+                UI_FloatRange ATrangeFlight = (UI_FloatRange)Fields[nameof(AmmoTypeNum)].uiControlFlight;
                 ATrangeFlight.maxValue = (float)ammoList.Count;
                 ATrangeFlight.onFieldChanged = SetupAmmo;
             }
             else //disable ammo selector
             {
-                Fields["AmmoTypeNum"].guiActive = false;
-                Fields["AmmoTypeNum"].guiActiveEditor = false;
-                Events["ToggleAmmoConfig"].guiActiveEditor = false;
+                Fields[nameof(AmmoTypeNum)].guiActive = false;
+                Fields[nameof(AmmoTypeNum)].guiActiveEditor = false;
+                Events[nameof(ToggleAmmoConfig)].guiActiveEditor = false;
             }
-            UI_FloatRange FAOEditor = (UI_FloatRange)Fields["FiringTolerance"].uiControlEditor;
+            UI_FloatRange FAOEditor = (UI_FloatRange)Fields[nameof(FiringTolerance)].uiControlEditor;
             FAOEditor.onFieldChanged = FAOCos;
-            UI_FloatRange FAOFlight = (UI_FloatRange)Fields["FiringTolerance"].uiControlFlight;
+            UI_FloatRange FAOFlight = (UI_FloatRange)Fields[nameof(FiringTolerance)].uiControlFlight;
             FAOFlight.onFieldChanged = FAOCos;
-            Fields["FiringTolerance"].guiActive = FireAngleOverride;
-            Fields["FiringTolerance"].guiActiveEditor = FireAngleOverride;
-            Fields["fireBurstLength"].guiActive = BurstOverride;
-            Fields["fireBurstLength"].guiActiveEditor = BurstOverride;
+            Fields[nameof(FiringTolerance)].guiActive = FireAngleOverride;
+            Fields[nameof(FiringTolerance)].guiActiveEditor = FireAngleOverride;
+            Fields[nameof(fireBurstLength)].guiActive = BurstOverride;
+            Fields[nameof(fireBurstLength)].guiActiveEditor = BurstOverride;
             if (BurstFire)
             {
                 BeltFed = false;
@@ -1407,7 +1422,7 @@ namespace BDArmory.Weapons
                 {
                     externalAmmo = true;
                 }
-                Events["ToggleAmmoConfig"].guiActiveEditor = false;
+                Events[nameof(ToggleAmmoConfig)].guiActiveEditor = false;
             }
             if (eWeaponType == WeaponTypes.Laser)
             {
@@ -1431,13 +1446,13 @@ namespace BDArmory.Weapons
                 }
                 rocketPod = false;
                 //disable fuze GUI elements
-                Fields["defaultDetonationRange"].guiActive = false;
-                Fields["defaultDetonationRange"].guiActiveEditor = false;
-                Fields["detonationRange"].guiActive = false;
-                Fields["detonationRange"].guiActiveEditor = false;
-                Fields["guiAmmoTypeString"].guiActiveEditor = false; //ammoswap
-                Fields["guiAmmoTypeString"].guiActive = false;
-                Events["ToggleAmmoConfig"].guiActiveEditor = false;
+                Fields[nameof(defaultDetonationRange)].guiActive = false;
+                Fields[nameof(defaultDetonationRange)].guiActiveEditor = false;
+                Fields[nameof(detonationRange)].guiActive = false;
+                Fields[nameof(detonationRange)].guiActiveEditor = false;
+                Fields[nameof(guiAmmoTypeString)].guiActiveEditor = false; //ammoswap
+                Fields[nameof(guiAmmoTypeString)].guiActive = false;
+                Events[nameof(ToggleAmmoConfig)].guiActiveEditor = false;
                 tracerBaseSWidth = tracerStartWidth;
                 tracerBaseEWidth = tracerEndWidth;
                 laserTexList = BDAcTools.ParseNames(laserTexturePath);
@@ -1529,7 +1544,7 @@ namespace BDArmory.Weapons
 
                 //setup transforms
                 fireTransforms = part.FindModelTransforms(fireTransformName);
-                if (fireTransforms.Length == 0) Debug.LogError("[BDArmory.ModuleWeapon] Weapon missing fireTransform [" + fireTransformName + "]! Please fix your model");
+                if (fireTransforms.Length == 0) Debug.LogError($"[BDArmory.ModuleWeapon] Weapon missing fireTransform [{fireTransformName}]! Please fix your model");
                 shellEjectTransforms = part.FindModelTransforms(shellEjectTransformName);
                 if (shellEjectTransforms.Length > 0 && shellPool == null) SetupShellPool();
 
@@ -1621,11 +1636,11 @@ namespace BDArmory.Weapons
 
                 if (ammoList.Count > 1)
                 {
-                    UI_FloatRange ATrangeFlight = (UI_FloatRange)Fields["AmmoTypeNum"].uiControlFlight;
+                    UI_FloatRange ATrangeFlight = (UI_FloatRange)Fields[nameof(AmmoTypeNum)].uiControlFlight;
                     ATrangeFlight.maxValue = (float)ammoList.Count;
                     if (!canHotSwap)
                     {
-                        Fields["AmmoTypeNum"].guiActive = false;
+                        Fields[nameof(AmmoTypeNum)].guiActive = false;
                     }
                 }
                 baseDeviation = maxDeviation; //store original MD value
@@ -1640,7 +1655,7 @@ namespace BDArmory.Weapons
             else if (HighLogic.LoadedSceneIsEditor)
             {
                 fireTransforms = part.FindModelTransforms(fireTransformName);
-                if (fireTransforms.Length == 0) Debug.LogError("[BDArmory.ModuleWeapon] Weapon missing fireTransform [" + fireTransformName + "]! Please fix your model");
+                if (fireTransforms.Length == 0) Debug.LogError($"[BDArmory.ModuleWeapon] Weapon missing fireTransform [{fireTransformName}]! Please fix your model");
                 WeaponNameWindow.OnActionGroupEditorOpened.Add(OnActionGroupEditorOpened);
                 WeaponNameWindow.OnActionGroupEditorClosed.Add(OnActionGroupEditorClosed);
                 if (useCustomBelt)
@@ -1692,14 +1707,14 @@ namespace BDArmory.Weapons
             }
             if (!turret)
             {
-                Fields["onlyFireInRange"].guiActive = false;
-                Fields["onlyFireInRange"].guiActiveEditor = false;
+                Fields[nameof(onlyFireInRange)].guiActive = false;
+                Fields[nameof(onlyFireInRange)].guiActiveEditor = false;
             }
             if (HighLogic.LoadedSceneIsEditor || HighLogic.LoadedSceneIsFlight)
             {
                 if ((turret || eWeaponType != WeaponTypes.Rocket) || (eWeaponType == WeaponTypes.Rocket && (!rocketPod || (rocketPod && externalAmmo))))
                 {
-                    Events["Jettison"].guiActive = false;
+                    Events[nameof(Jettison)].guiActive = false;
                     Actions["AGJettison"].active = false;
                 }
             }
@@ -1709,13 +1724,26 @@ namespace BDArmory.Weapons
                 float yaw = 0;
                 float minP = 0;
                 float maxP = 0;
+				bool isTurreted = true;
+                if (!turret || turret.yawRange / 2 + turret.maxPitch < 2) //gun has a slight gimbal to provide a degree of aimassist vs a full turreted weapon
+                {
+					isTurreted = false;
+                    customTurretRefTransform = (new GameObject()).transform; //we need a ref transform cloned from fireTransform, because servoes use firetransform for aiming
+                    customTurretRefTransform.SetParent(fireTransforms[0].parent); //if fireTransform also turreted to give some wiggle to compensate for lack of granularity
+                    customTurretRefTransform.localPosition = Vector3.zero; //with stock Robotics, then servoes aren't going to be able to aim currectly
+                    customTurretRefTransform.rotation = Quaternion.FromToRotation(customTurretRefTransform.forward, fireTransforms[0].forward); //as their aim reference point is also moving, throwing off aim error
+                    customTurretRefTransform.RotateAround(customTurretRefTransform.position, customTurretRefTransform.transform.forward, VectorUtils.Angle(customTurretRefTransform.up, fireTransforms[0].up)); 
+                    //pitchTransform needs to have a localRotation of 0! if using fireTransform, need to have fireTransform parented to something that has Z+ forward, Y+ up, X+ right 
+                    fireTransforms[0].SetParent(customTurretRefTransform);
+                }
                 using (var servo = VesselModuleRegistry.GetModules<ModuleCustomTurret>(vessel).GetEnumerator())
                     while (servo.MoveNext())
                     {
                         if (servo.Current == null) continue;
+                        if (servo.Current.isLocked) continue;
                         if ((int)servo.Current.turretID != (int)customTurretID) continue;
                         customTurret.Add(servo.Current);
-                        servo.Current.SetReferenceTransform(fireTransforms[0]);
+                        servo.Current.SetReferenceTransform(isTurreted ? turret.baseTransform : customTurretRefTransform);
                         if (servo.Current.fullRotation) yaw = 360;
                         else
                         {
@@ -1730,12 +1758,33 @@ namespace BDArmory.Weapons
                 customMinPitch = minP;
                 customMaxPitch = maxP;
                 if (customTurret.Count == 0) customTurretID = 0;
+                if (customTurretID > 0 && maxP - minP + yaw > 0) //no mounting a gun on a locked servo for free gimbal
+                {
+                    if (!turret) //if no turret, add one so we can add some aim assist
+                    {
+                        turret = (ModuleTurret)part.AddModule("ModuleTurret");
+                        turret.baseTransform = customTurretRefTransform;
+                        turret.pitchTransform = fireTransforms[0];
+                        turret.yawTransform = fireTransforms[0]; //reasonably certain there aren't any multibarrel fixed guns out there...
+                        turret.SetReferenceTransform(fireTransforms[0]);
+                        turret.turretWeapon = this;
+						if (!isTurreted)
+						{
+							turret.minPitch = -BDArmorySettings.CUSTOM_TURRET_AIM_ASSIST / 2;
+							turret.maxPitch = BDArmorySettings.CUSTOM_TURRET_AIM_ASSIST / 2;
+							turret.yawRange = BDArmorySettings.CUSTOM_TURRET_AIM_ASSIST;
+							turret.pitchSpeedDPS = 50;
+							turret.yawSpeedDPS = 50;
+						}
+					}
+					//else stock turret already present
+                }
             }
             //setup animations
             if (hasDeployAnim)
             {
                 deployState = GUIUtils.SetUpSingleAnimation(deployAnimName, part);
-                Events["ToggleDeploy"].guiActiveEditor = true;
+                Events[nameof(ToggleDeploy)].guiActiveEditor = true;
                 if (deployState != null)
                 {
                     deployState.normalizedTime = 0;
@@ -1820,7 +1869,7 @@ namespace BDArmory.Weapons
 			}*/
             if (eWeaponType != WeaponTypes.Laser)
             {
-                SetupAmmo(null, null);
+                SetupAmmo(null, null, false);
 
                 if (eWeaponType == WeaponTypes.Rocket)
                 {
@@ -1978,72 +2027,69 @@ namespace BDArmory.Weapons
         {
             if (eFuzeType == BulletFuzeTypes.Proximity || eFuzeType == BulletFuzeTypes.Flak || eFuzeType == BulletFuzeTypes.Timed || beehive)
             {
-                Fields["defaultDetonationRange"].guiActive = true;
-                Fields["defaultDetonationRange"].guiActiveEditor = true;
-                Fields["detonationRange"].guiActive = true;
-                Fields["detonationRange"].guiActiveEditor = true;
+                Fields[nameof(defaultDetonationRange)].guiActive = true;
+                Fields[nameof(defaultDetonationRange)].guiActiveEditor = true;
+                Fields[nameof(detonationRange)].guiActive = true;
+                Fields[nameof(detonationRange)].guiActiveEditor = true;
                 // detonationRange = -1;
             }
             else
             {
-                Fields["defaultDetonationRange"].guiActive = false;
-                Fields["defaultDetonationRange"].guiActiveEditor = false;
-                Fields["detonationRange"].guiActive = false;
-                Fields["detonationRange"].guiActiveEditor = false;
+                Fields[nameof(defaultDetonationRange)].guiActive = false;
+                Fields[nameof(defaultDetonationRange)].guiActiveEditor = false;
+                Fields[nameof(detonationRange)].guiActive = false;
+                Fields[nameof(detonationRange)].guiActiveEditor = false;
             }
             if (eWeaponType == WeaponTypes.Rocket && proximityDetonation)
             {
-                Fields["detonateAtMinimumDistance"].guiActive = true;
-                Fields["detonateAtMinimumDistance"].guiActiveEditor = true;
+                Fields[nameof(detonateAtMinimumDistance)].guiActive = true;
+                Fields[nameof(detonateAtMinimumDistance)].guiActiveEditor = true;
             }
             else
             {
-                Fields["detonateAtMinimumDistance"].guiActive = false;
-                Fields["detonateAtMinimumDistance"].guiActiveEditor = false;
+                Fields[nameof(detonateAtMinimumDistance)].guiActive = false;
+                Fields[nameof(detonateAtMinimumDistance)].guiActiveEditor = false;
             }
             if (useThisWeaponForAim)
-                Events["setAimOverride"].guiName = StringUtils.Localize("#LOC_BDArmory_AimOverrideTrue");//"Revert Aim Override"
+                Events[nameof(setAimOverride)].guiName = StringUtils.Localize("#LOC_BDArmory_AimOverrideTrue");//"Revert Aim Override"
             else
-                Events["setAimOverride"].guiName = StringUtils.Localize("#LOC_BDArmory_AimOverrideFalse");//"Aim With This Weapon"
-
-            GUIUtils.RefreshAssociatedWindows(part);
+                Events[nameof(setAimOverride)].guiName = StringUtils.Localize("#LOC_BDArmory_AimOverrideFalse");//"Aim With This Weapon"
         }
 
         [KSPEvent(advancedTweakable = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_FireAngleOverride_Enable", active = true)]//Disable fire angle override
         public void ToggleOverrideAngle()
         {
             FireAngleOverride = !FireAngleOverride;
-            if (!FireAngleOverride)
+            Events[nameof(ToggleOverrideAngle)].guiName = StringUtils.Localize(FireAngleOverride ? "#LOC_BDArmory_FireAngleOverride_Disable" : "#LOC_BDArmory_FireAngleOverride_Enable");// Enable/Disable Firing Angle Override
+            Fields[nameof(FiringTolerance)].guiActive = FireAngleOverride;
+            Fields[nameof(FiringTolerance)].guiActiveEditor = FireAngleOverride;
+            foreach (var sym in part.symmetryCounterparts)
             {
-                Events["ToggleOverrideAngle"].guiName = StringUtils.Localize("#LOC_BDArmory_FireAngleOverride_Enable");// Enable Firing Angle Override
+                if (sym == null) continue;
+                var wep = sym.GetComponent<ModuleWeapon>();
+                wep.FireAngleOverride = FireAngleOverride;
+                wep.Events[nameof(ToggleOverrideAngle)].guiName = StringUtils.Localize(FireAngleOverride ? "#LOC_BDArmory_BurstLengthOverride_Disable" : "#LOC_BDArmory_BurstLengthOverride_Enable");
+                wep.Fields[nameof(FiringTolerance)].guiActive = FireAngleOverride;
+                wep.Fields[nameof(FiringTolerance)].guiActiveEditor = FireAngleOverride;
             }
-            else
-            {
-                Events["ToggleOverrideAngle"].guiName = StringUtils.Localize("#LOC_BDArmory_FireAngleOverride_Disable");// Disable Firing Angle Override
-            }
-
-            Fields["FiringTolerance"].guiActive = FireAngleOverride;
-            Fields["FiringTolerance"].guiActiveEditor = FireAngleOverride;
-
-            GUIUtils.RefreshAssociatedWindows(part);
         }
+
         [KSPEvent(advancedTweakable = true, guiActive = true, guiActiveEditor = true, guiName = "#LOC_BDArmory_BurstLengthOverride_Enable", active = true)]//Burst length override
         public void ToggleBurstLengthOverride()
         {
             BurstOverride = !BurstOverride;
-            if (!BurstOverride)
+            Events[nameof(ToggleBurstLengthOverride)].guiName = StringUtils.Localize(BurstOverride ? "#LOC_BDArmory_BurstLengthOverride_Disable" : "#LOC_BDArmory_BurstLengthOverride_Enable");// Enable Firing Angle Override
+            Fields[nameof(fireBurstLength)].guiActive = BurstOverride;
+            Fields[nameof(fireBurstLength)].guiActiveEditor = BurstOverride;
+            foreach (var sym in part.symmetryCounterparts)
             {
-                Events["ToggleBurstLengthOverride"].guiName = StringUtils.Localize("#LOC_BDArmory_BurstLengthOverride_Enable");// Enable Firing Angle Override
+                if (sym == null) continue;
+                var wep = sym.GetComponent<ModuleWeapon>();
+                wep.BurstOverride = BurstOverride;
+                wep.Events[nameof(ToggleBurstLengthOverride)].guiName = StringUtils.Localize(BurstOverride ? "#LOC_BDArmory_BurstLengthOverride_Disable" : "#LOC_BDArmory_BurstLengthOverride_Enable");
+                wep.Fields[nameof(fireBurstLength)].guiActive = BurstOverride;
+                wep.Fields[nameof(fireBurstLength)].guiActiveEditor = BurstOverride;
             }
-            else
-            {
-                Events["ToggleBurstLengthOverride"].guiName = StringUtils.Localize("#LOC_BDArmory_BurstLengthOverride_Disable");// Disable Firing Angle Override
-            }
-
-            Fields["fireBurstLength"].guiActive = BurstOverride;
-            Fields["fireBurstLength"].guiActiveEditor = BurstOverride;
-
-            GUIUtils.RefreshAssociatedWindows(part);
         }
 
         public bool toggleDeployState = true;
@@ -2051,29 +2097,15 @@ namespace BDArmory.Weapons
         public void ToggleDeploy()
         {
             toggleDeployState = !toggleDeployState;
-
-            if (toggleDeployState == false)
+            Events[nameof(ToggleDeploy)].guiName = StringUtils.Localize(toggleDeployState ? "#autoLOC_6001339" : "#autoLOC_6001080");//"Retract" : "Extended"
+            if (deployState != null) deployState.normalizedTime = HighLogic.LoadedSceneIsFlight ? 0 : toggleDeployState ? 1 : 0;
+            foreach (var sym in part.symmetryCounterparts)
             {
-                Events["ToggleDeploy"].guiName = StringUtils.Localize("#autoLOC_6001080");//"Deploy"
-            }
-            else
-            {
-                Events["ToggleDeploy"].guiName = StringUtils.Localize("#autoLOC_6001339");//""Retract"
-            }
-            if (deployState != null)
-            {
-                deployState.normalizedTime = HighLogic.LoadedSceneIsFlight ? 0 : toggleDeployState ? 1 : 0;
-                using (List<Part>.Enumerator pSym = part.symmetryCounterparts.GetEnumerator())
-                    while (pSym.MoveNext())
-                    {
-                        if (pSym.Current == null) continue;
-                        if (pSym.Current != part && pSym.Current.vessel == vessel)
-                        {
-                            var wep = pSym.Current.FindModuleImplementing<ModuleWeapon>();
-                            if (wep == null) continue;
-                            wep.deployState.normalizedTime = toggleDeployState ? 1 : 0;
-                        }
-                    }
+                if (sym == null) continue;
+                var wep = sym.FindModuleImplementing<ModuleWeapon>();
+                wep.toggleDeployState = toggleDeployState;
+                wep.Events[nameof(ToggleDeploy)].guiName = StringUtils.Localize(toggleDeployState ? "#autoLOC_6001339" : "#autoLOC_6001080");//"Retract" : "Extended"
+                if (wep.deployState != null) wep.deployState.normalizedTime = toggleDeployState ? 1 : 0;
             }
         }
 
@@ -2121,13 +2153,13 @@ namespace BDArmory.Weapons
         {
             if (p == null)
             {
-                Fields["customTurretID"].guiActiveEditor = false;
+                Fields[nameof(customTurretID)].guiActiveEditor = false;
                 return;
             }
             var turret = p.FindModuleImplementing<ModuleCustomTurret>();
             if (turret != null)
             {
-                Fields["customTurretID"].guiActiveEditor = true;
+                Fields[nameof(customTurretID)].guiActiveEditor = true;
                 return;
             }
             FindTurretInParents(p.parent);
@@ -2276,20 +2308,20 @@ namespace BDArmory.Weapons
 
         private void UpdateMenus(bool visible)
         {
-            Events["HideUI"].active = visible;
-            Events["ShowUI"].active = !visible;
+            Events[nameof(HideUI)].active = visible;
+            Events[nameof(ShowUI)].active = !visible;
         }
 
         private void OnActionGroupEditorOpened()
         {
-            Events["HideUI"].active = false;
-            Events["ShowUI"].active = false;
+            Events[nameof(HideUI)].active = false;
+            Events[nameof(ShowUI)].active = false;
         }
 
         private void OnActionGroupEditorClosed()
         {
-            Events["HideUI"].active = false;
-            Events["ShowUI"].active = true;
+            Events[nameof(HideUI)].active = false;
+            Events[nameof(ShowUI)].active = true;
         }
 
         [KSPEvent(guiActiveEditor = true, guiName = "#LOC_BDArmory_HideWeaponGroupUI", active = false)]//Hide Weapon Group UI
@@ -2331,15 +2363,14 @@ namespace BDArmory.Weapons
                         }
 
                         GUIUtils.DrawTextureOnWorldPos(pointingAtPosition, BDArmorySetup.Instance.greenDotTexture, new Vector2(6, 6), 0);
-
-                        if (atprAcquired)
-                        {
-                            GUIUtils.DrawTextureOnWorldPos(atprTargetPosition, BDArmorySetup.Instance.openGreenSquare, new Vector2(20, 20), 0);
-                        }
                     }
                     else
                     {
                         reticlePosition = bulletPrediction;
+                    }
+                    if (atprAcquired)
+                    {
+                        GUIUtils.DrawTextureOnWorldPos(atprTargetPosition, BDArmorySetup.Instance.openGreenSquare, new Vector2(20, 20), 0);
                     }
                 }
                 else
@@ -2462,12 +2493,14 @@ namespace BDArmory.Weapons
                                     graphicsInfo.tracerEndWidth = tracerEndWidth;
                                     graphicsInfo.tracerLength = tracerLength;
                                     graphicsInfo.tracerLuminance = tracerLuminance;
+                                    graphicsInfo.smokeTexturePath = smokeTexturePath;
                                 }
                                 else
                                 {
                                     graphicsInfo.tracerStartWidth = nonTracerWidth;
                                     graphicsInfo.tracerEndWidth = nonTracerWidth;
                                     graphicsInfo.tracerLuminance = bulletLuminance;
+                                    graphicsInfo.smokeTexturePath = ""; //need to null this else every round will have smoke trails
 
                                     if (!string.IsNullOrEmpty(smokeTexturePath))
                                     {
@@ -2776,7 +2809,7 @@ namespace BDArmory.Weapons
                                             /////////////////////////////////////////////////
                                             if (!VesselModuleRegistry.IgnoredVesselTypes.Contains(p.vessel.vesselType))
                                             {
-                                                float EMPDamage = initialDamage * (pulseLaser ? 1 : TimeWarp.fixedDeltaTime) * (BDArmorySettings.DMG_MULTIPLIER / 100);
+                                                float EMPDamage = laserDamage * (pulseLaser ? 1 : TimeWarp.fixedDeltaTime) * (BDArmorySettings.DMG_MULTIPLIER / 100);
                                                 Part closestCommand = null;
                                                 float distToCommandSqr = float.PositiveInfinity; //lets find out which command part is closest to the hit
                                                 Vector3 commandDir = Vector3.zero;
@@ -2895,7 +2928,7 @@ namespace BDArmory.Weapons
                                             }
                                             else
                                             {
-                                                p.skinTemperature += (laserDamage * (pulseLaser ? 1 : TimeWarp.fixedDeltaTime * (BDArmorySettings.DMG_MULTIPLIER / 100))); //add modifier to adjust damage by armor diffusivity value?
+                                                p.skinTemperature += (initialDamage * (pulseLaser ? 1 : TimeWarp.fixedDeltaTime * (BDArmorySettings.DMG_MULTIPLIER / 100))); //add modifier to adjust damage by armor diffusivity value?
 
                                                 if (BDArmorySettings.DEBUG_WEAPONS) Debug.Log($"[BDArmory.ModuleWeapon]: Heatray Applying {damage} heat to {p.name}");
                                             }
@@ -2950,7 +2983,7 @@ namespace BDArmory.Weapons
                                                 damage += Impulse / 100;
                                             }
                                         }
-                                        if (graviticWeapon)
+                                        if (massAdjustment != 0)
                                         {
                                             if (p.rb != null && p.rb.mass > 0)
                                             {
@@ -3232,7 +3265,7 @@ namespace BDArmory.Weapons
                                                     damage += Impulse / 100;
                                                 }
                                             }
-                                            if (graviticWeapon)
+                                            if (massAdjustment != 0)
                                             {
                                                 if (hitPart.rb != null && hitPart.rb.mass > 0)
                                                 {
@@ -3941,7 +3974,7 @@ namespace BDArmory.Weapons
             if (customAmmoBelt.Count < 1) return;
             if (AmmoIntervalCounter == 0 || (AmmoIntervalCounter > 0 && customAmmoBeltIndexes[AmmoIntervalCounter] != customAmmoBeltIndexes[AmmoIntervalCounter - 1]))
             {
-                SetupAmmo(null, null);
+                SetupAmmo(null, null, false);
             }
             AmmoIntervalCounter++;
             if (AmmoIntervalCounter == customAmmoBelt.Count)
@@ -4184,9 +4217,16 @@ namespace BDArmory.Weapons
 
             Vector3 finalTarget = targetPosition;
             bool manualAiming = false;
-            if (aiControlled && !slaved && wm != null && (!targetAcquired || (wm.staleTarget && wm.detectedTargetTimeout > 0)))
+            bool staleTarget = false;
+            float timeout = 0;
+            if (wm && wm.guardMode && lastVisualTargetVessel != null)
             {
-                if (wm.staleTarget && staleGoodTargetTime > 0 && staleGoodTargetTime <= wm.detectedTargetTimeout) //cap staletarget prediction to point when target forgotten
+                if (wm.TargetDetection.ContainsKey(lastVisualTargetVessel)) staleTarget = wm.TargetDetection[lastVisualTargetVessel];
+                if (wm.detectedTargetTimeout.ContainsKey(lastVisualTargetVessel)) timeout = wm.detectedTargetTimeout[lastVisualTargetVessel];
+            }
+            if (aiControlled && !slaved && wm != null && (!targetAcquired || (staleTarget && timeout > 0)))
+            {
+                if (staleTarget && staleGoodTargetTime > 0 && staleGoodTargetTime <= wm.detectedTargetTimeout[lastVisualTargetVessel]) //cap staletarget prediction to point when target forgotten
                 {
                     if (BDKrakensbane.IsActive)
                     {
@@ -4223,6 +4263,7 @@ namespace BDArmory.Weapons
                     {
                         if (customTurret[i] == null) continue;
                         if (customTurret[i].vessel != vessel) continue;
+                        if (customTurret[i].isLocked) continue;
                         customTurret[i].ReturnTurret();
                     }
                 }
@@ -4307,7 +4348,7 @@ namespace BDArmory.Weapons
                             }
                         }
                     }
-                    else if (!targetAcquired && (wm == null || !wm.staleTarget))
+                    else if (!targetAcquired && (wm == null || !staleTarget))
                     {
                         float maxAimRange = targetAcquired ? (targetPosition - fireTransform.position).magnitude : maxTargetingRange;
                         targetPosition = fireTransform.position + fireTransform.forward * maxAimRange; // For fixed weapons, aim straight ahead (needed for targetDistance below for the trajectory sim) if no current target.
@@ -4540,6 +4581,7 @@ namespace BDArmory.Weapons
             if (slaved && !targetAcquired) return;
             if (turret)
             {
+                if (customTurret.Count > 0 && customTurret[0].isLocked && turret.Yaw <= BDArmorySettings.CUSTOM_TURRET_AIM_ASSIST) return;
                 bool origSmooth = turret.smoothRotation;
                 if (aiControlled || slaved)
                 {
@@ -4552,6 +4594,7 @@ namespace BDArmory.Weapons
             {
                 if (customTurret[i] == null) continue;
                 if (customTurret[i].vessel != vessel) continue;
+                if (customTurret[i].isLocked) continue;
                 customTurret[i].AimToTarget(finalAimTarget); //no aimbot turrets when target out of sight
             }
         }
@@ -5123,11 +5166,15 @@ namespace BDArmory.Weapons
                     autoFireFailReason = "Not safe";
                 }
                 var wm = WeaponManager;
-                if (autoFire && wm.staleTarget && (lastVisualTargetVessel != null && lastVisualTargetVessel.LandedOrSplashed && vessel.LandedOrSplashed))
+                if (autoFire && (lastVisualTargetVessel != null && lastVisualTargetVessel.LandedOrSplashed && vessel.LandedOrSplashed))
                 {
-                    autoFire = false; //ground Vee engaging another ground Vee which has ducked out of sight, don't fire
-                                      // won't catch cloaked tanks, but oh well.
-                    autoFireFailReason = "Stale target";
+                    if (wm.TargetDetection.ContainsKey(lastVisualTargetVessel) && wm.TargetDetection[lastVisualTargetVessel])
+                    {
+                        autoFire = false; //ground Vee engaging another ground Vee which has ducked out of sight, don't fire
+                                          // won't catch cloaked tanks, but oh well.
+                        autoFireFailReason = "Stale target";
+                    }
+                    //else Debug.LogError($"[BDArmory.ModuleWeapon] staleTarget has no entry for {lastVisualTargetVessel.name}");
                 }
 
                 // if (eWeaponType != WeaponTypes.Rocket) //guns/lasers
@@ -5816,7 +5863,7 @@ namespace BDArmory.Weapons
                 if (weaponManager.vesselRadarData && weaponManager.vesselRadarData.locked) // && weaponManager.slavedPosition != Vector3.zero)
                 {
                     TargetSignatureData targetData = TargetSignatureData.noTarget;
-                    if (weaponManager.multiTargetNum > 1 && turret && (maxPitch != minPitch || yawRange > 0)) //if multi target turrets, get relevant lock
+                    if (weaponManager.MultiTargetNum > 1 && turret && (maxPitch != minPitch || yawRange > 0)) //if multi target turrets, get relevant lock
                     {
                         List<TargetSignatureData> possibleTargets = weaponManager.vesselRadarData.GetLockedTargets();
                         for (int i = 0; i < possibleTargets.Count; i++)
@@ -5877,7 +5924,7 @@ namespace BDArmory.Weapons
                     slaved = true;
                     targetRadius = isVessel ? weaponManager.mainTGP.lockedVessel.GetRadius() : 35f;
                     targetPosition = weaponManager.slavedPosition;
-                    targetVelocity = Vector3.zero; //tgtCam returns 0 for these
+                    targetVelocity = -BDKrakensbane.FrameVelocityV3f; //tgtCam returns 0 for these, but we still need to account for the frame velocity
                     targetAcceleration = Vector3.zero;
                     if (isVessel) targetIsLandedOrSplashed = weaponManager.mainTGP.lockedVessel.LandedOrSplashed;
                     else targetIsLandedOrSplashed = false;
@@ -5952,9 +5999,9 @@ namespace BDArmory.Weapons
                             }
                             if (targetRandom && currentTarget.Vessel != null)
                             {
-                                for (int i = 0; i < Mathf.Min(currentTarget.Vessel.Parts.Count, weaponManager.multiTargetNum); i++)
+                                for (int i = 0; i < Mathf.Min(currentTarget.Vessel.Parts.Count, weaponManager.MultiTargetNum); i++)
                                 {
-                                    int r = (int)UnityEngine.Random.Range(0, Mathf.Min(currentTarget.Vessel.Parts.Count, weaponManager.multiTargetNum));
+                                    int r = (int)UnityEngine.Random.Range(0, Mathf.Min(currentTarget.Vessel.Parts.Count, weaponManager.MultiTargetNum));
                                     if (!targetparts.Contains(currentTarget.Vessel.Parts[r]))
                                     {
                                         targetparts.Add(currentTarget.Vessel.Parts[r]);
@@ -5976,7 +6023,7 @@ namespace BDArmory.Weapons
                                                    //targetparts.Shuffle(); //alternitively, increase the random range from maxtargetnum to targetparts.count, otherwise edge cases where lots of one thing (targeting command/mass) will be pulled before lighter things (weapons, maybe engines) if both selected
                             if (turret && (yawRange > 0 || maxPitch > minPitch))
                             {
-                                targetID = (int)UnityEngine.Random.Range(0, Mathf.Min(targetparts.Count, weaponManager.multiTargetNum));
+                                targetID = (int)UnityEngine.Random.Range(0, Mathf.Min(targetparts.Count, weaponManager.MultiTargetNum));
                             }
                             else //make fixed guns all get the same target part
                             {
@@ -6022,9 +6069,9 @@ namespace BDArmory.Weapons
                 if (BDArmorySetup.Instance.showingWindowGPS && weaponManager.designatedGPSCoords != Vector3d.zero && !aiControlled)
                 {
                     GPSTarget = true;
-                    targetVelocity = Vector3d.zero;
                     targetPosition = weaponManager.designatedGPSInfo.worldPos;
                     targetRadius = 35f;
+                    targetVelocity = -BDKrakensbane.FrameVelocityV3f;
                     targetAcceleration = Vector3d.zero;
                     targetIsLandedOrSplashed = true;
                     targetAcquired = true;
@@ -6055,6 +6102,8 @@ namespace BDArmory.Weapons
                                 if (v.Current == null || !v.Current.loaded || VesselModuleRegistry.IgnoredVesselTypes.Contains(v.Current.vesselType)) continue;
                                 if (!v.Current.IsControllable) continue;
                                 if (v.Current == vessel) continue;
+                                var targetWM = v.Current.ActiveController().WM;
+                                if (targetWM != null && targetWM.Team == weaponManager.Team) continue; // Don't select friendlies. Can still select neutral.
                                 Vector3 targetVector = v.Current.CoM - part.transform.position;
                                 var turretInRange = turret && turret.TargetInRange(v.Current.CoM, maxEffectiveDistance, 20);
                                 if (!(turretInRange || Vector3.Dot(targetVector, fireTransforms[0].forward) > 0)) continue;
@@ -6148,7 +6197,7 @@ namespace BDArmory.Weapons
                     targetAcquired = true;
                     targetAcquisitionType = TargetAcquisitionType.Visual;
                     if (wm.slavingTurrets && turret) slaved = false;
-                    if (BDArmorySettings.DEBUG_APS)
+                    if (BDArmorySettings.DEBUG_APS && BDArmorySettings.DEBUG_WEAPONS)
                     {
                         Debug.Log("[BDArmory.ModuleWeapon] tgtVelocity: " + tgtVelocity + "; tgtPosition: " + targetPosition + "; tgtAccel: " + targetAcceleration);
                         Debug.Log($"[BDArmory.ModuleWeapon - {(vessel != null ? vessel.GetName() : "null")}] Lead Offset: {fixedLeadOffset}, FinalAimTgt: {finalAimTarget}, tgt CosAngle {targetCosAngle}, wpn CosAngle {targetAdjustedMaxCosAngle}, Wpn Autofire: {autoFire}");
@@ -6166,6 +6215,7 @@ namespace BDArmory.Weapons
                     {
                         if (customTurret[i] == null) continue;
                         if (customTurret[i].vessel != vessel) continue;
+                        if (customTurret[i].isLocked) continue;
                         customTurret[i].ReturnTurret();
                     }
                 }
@@ -6242,7 +6292,7 @@ namespace BDArmory.Weapons
                         else //APS using slug ammo
                         {
                             tgtDeflected = true;
-                        }                        
+                        }
                     }
                 }
                 else
@@ -6425,6 +6475,7 @@ namespace BDArmory.Weapons
                 {
                     if (customTurret[i] == null) continue;
                     if (customTurret[i].vessel != vessel) continue;
+                    if (customTurret[i].isLocked) continue;
                     yield return new WaitWhileFixed(() => !customTurret[i].ReturnTurret()); //wait till turret has returned
                 }
             }
@@ -6688,7 +6739,8 @@ namespace BDArmory.Weapons
             }
         }
 
-        public void SetupAmmo(BaseField field, object obj)
+        public void SetupAmmo(BaseField field, object obj) => SetupAmmo(field, obj, true);
+        public void SetupAmmo(BaseField field, object obj, bool updateSymmetric)
         {
             if (useCustomBelt && customAmmoBelt.Count > 0)
             {
@@ -6708,6 +6760,13 @@ namespace BDArmory.Weapons
                 currentTypeIndex = ammoTypeIndex;
             }
             ParseAmmoStats();
+
+            if (updateSymmetric) foreach (var sym in part.symmetryCounterparts)
+            {
+                if (sym is null) continue;
+                var wep = sym.GetComponent<ModuleWeapon>();
+                wep.SetupAmmo(field != null ? wep.Fields[field.name] : null, obj, false);
+            }
         }
         public void ParseAmmoStats()
         {
@@ -7499,7 +7558,7 @@ namespace BDArmory.Weapons
 
             GUILayout.EndVertical();
 
-            GUI.DragWindow();
+            GUIUtils.DragWindow();
             GUIUtils.RepositionWindow(ref guiWindowRect);
         }
 

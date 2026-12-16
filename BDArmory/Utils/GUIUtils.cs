@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Collections.Generic;
-using System.Collections;
-using UniLinq;
+using System.Linq;
+using System;
 using UnityEngine;
 
 using BDArmory.Control;
@@ -54,7 +54,7 @@ namespace BDArmory.Utils
             GUI.matrix = guiMatrix;
         }
 
-        public static void DrawTextureOnWorldPos(Vector3 worldPos, Texture texture, Vector2 size, float wobble)
+        public static void DrawTextureOnWorldPos(in Vector3 worldPos, Texture texture, in Vector2 size, float wobble)
         {
             var cam = GetMainCamera();
             if (cam == null) return;
@@ -77,7 +77,7 @@ namespace BDArmory.Utils
             GUI.matrix = guiMatrix;
         }
 
-        public static void DrawTextureOnScreenPos(Vector3 screenPos, Texture texture, Vector2 size, float wobble)
+        public static void DrawTextureOnScreenPos(in Vector3 screenPos, Texture texture, in Vector2 size, float wobble)
         {
             var cam = GetMainCamera();
             if (cam == null) return;
@@ -99,7 +99,7 @@ namespace BDArmory.Utils
             GUI.matrix = guiMatrix;
         }
 
-        public static void DrawLabelOnWorldPos(Vector3 worldPos, string label, Vector2 size)
+        public static void DrawLabelOnWorldPos(in Vector3 worldPos, string label, in Vector2 size)
         {
             var cam = GetMainCamera();
             if (cam == null) return;
@@ -117,7 +117,7 @@ namespace BDArmory.Utils
             GUI.matrix = guiMatrix;
         }
 
-        public static bool WorldToGUIPos(Vector3 worldPos, out Vector2 guiPos)
+        public static bool WorldToGUIPos(in Vector3 worldPos, out Vector2 guiPos)
         {
             var cam = GetMainCamera();
             if (cam == null)
@@ -144,7 +144,7 @@ namespace BDArmory.Utils
             }
         }
 
-        public static Vector3 WorldToViewportPoint(Vector3 worldPos)
+        public static Vector3 WorldToViewportPoint(in Vector3 worldPos)
         {
             var cam = GetMainCamera();
             if (cam == null)
@@ -214,7 +214,7 @@ namespace BDArmory.Utils
             GUI.matrix = guiMatrix;
         }
 
-        public static void DrawRectangle(Rect rect, Color color)
+        public static void DrawRectangle(in Rect rect, Color color)
         {
             if (pixel == null)
             {
@@ -229,14 +229,14 @@ namespace BDArmory.Utils
 
         public static void MarkPosition(Transform transform, Color color) => MarkPosition(transform.position, transform, color);
 
-        public static void MarkPosition(Vector3 position, Transform transform, Color color, float size = 3, float thickness = 2)
+        public static void MarkPosition(in Vector3 position, Transform transform, Color color, float size = 3, float thickness = 2)
         {
             DrawLineBetweenWorldPositions(position + transform.right * size, position - transform.right * size, thickness, color);
             DrawLineBetweenWorldPositions(position + transform.up * size, position - transform.up * size, thickness, color);
             DrawLineBetweenWorldPositions(position + transform.forward * size, position - transform.forward * size, thickness, color);
         }
 
-        public static void UseMouseEventInRect(Rect rect)
+        public static void UseMouseEventInRect(in Rect rect)
         {
             if (Event.current == null) return;
             if (MouseIsInRect(rect) && ((Event.current.isMouse && Event.current.type == EventType.MouseDown) || Event.current.isScrollWheel)) // Don't consume MouseUp events as multiple windows should use these.
@@ -251,7 +251,7 @@ namespace BDArmory.Utils
         /// Only valid in an editor.
         /// Use forceUnlock to unlock the lockID when hiding a window or when the behaviour is destroyed to avoid leaving orphaned locks.
         /// </summary>
-        public static void PreventClickThrough(Rect rect, string lockID, bool forceUnlock = false)
+        public static void PreventClickThrough(in Rect rect, string lockID, bool forceUnlock = false)
         {
             EditorLogic EdLogInstance = EditorLogic.fetch;
             if (!EdLogInstance) return;
@@ -322,7 +322,7 @@ namespace BDArmory.Utils
             GUIUtilsInstance.Reset(); // Reset once-per-frame checks.
         }
 
-        internal static Rect GuiToScreenRect(Rect rect)
+        internal static Rect GuiToScreenRect(in Rect rect)
         {
             // Must run during OnGui to work...
             Rect newRect = new Rect
@@ -437,9 +437,18 @@ namespace BDArmory.Utils
             return false;
         }
 
-        public static void ResizeGuiWindow(Rect windowrect, Vector2 mousePos)
+        public static void ResizeGuiWindow(in Rect windowrect, in Vector2 mousePos)
         {
             GUIUtilsInstance.Reset();
+        }
+
+        /// <summary>
+        /// Only do GUI.DragWindow on the left mouse button.
+        /// </summary>
+        public static void DragWindow()
+        {
+            if (Event.current.button != 0) return;
+            GUI.DragWindow();
         }
 
         public class ExtraGUIRect
@@ -450,7 +459,7 @@ namespace BDArmory.Utils
         }
         public static Dictionary<int, ExtraGUIRect> extraGUIRects;
 
-        public static int RegisterGUIRect(Rect rect)
+        public static int RegisterGUIRect(in Rect rect)
         {
             if (extraGUIRects == null)
             {
@@ -463,7 +472,7 @@ namespace BDArmory.Utils
             return index;
         }
 
-        public static void UpdateGUIRect(Rect rect, int index)
+        public static void UpdateGUIRect(in Rect rect, int index)
         {
             if (extraGUIRects == null || !extraGUIRects.ContainsKey(index)) return;
             extraGUIRects[index].rect = rect;
@@ -478,38 +487,249 @@ namespace BDArmory.Utils
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool MouseIsInRect(Rect rect)
+        public static bool MouseIsInRect(in Rect rect)
         {
             Vector2 inverseMousePos = new(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
             return MouseIsInRect(rect, inverseMousePos);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool MouseIsInRect(Rect rect, Vector2 inverseMousePos)
+        public static bool MouseIsInRect(in Rect rect, in Vector2 inverseMousePos)
         {
             Rect scaledRect = new(rect.position, BDArmorySettings.UI_SCALE_ACTUAL * rect.size);
             return scaledRect.Contains(inverseMousePos);
         }
 
-        //Thanks FlowerChild
-        //refreshes part action window
-        public static void RefreshAssociatedWindows(Part part)
+        #region PAW
+        // Notes:
+        // The previous "RefreshAssociatedWindows(Part part)" function was just calling "part.PartActionWindow.UpdateWindow()", which is done every frame by KSP anyway, making this redundant.
+        // The other variant was setting "part.PartActionWindow.displayDirty = true", which causes a full rebuild of the PAW and breaks continuous interaction with sliders, so avoid it unless absolutely necessary.
+
+        /// <summary>
+        /// Refresh the UI for the given resource in the PAW.
+        /// </summary>
+        /// <param name="part">The part.</param>
+        /// <param name="resource">The resource to refresh.</param>
+        /// <param name="all">Stop after the first found matching resource or look for multiple matching resources (not sure if a PAW can have more than 1).</param>
+        public static void RefreshPAWResource(Part part, PartResource resource, bool all = false)
         {
-            if (part == null || part.PartActionWindow == null) return;
-            part.PartActionWindow.UpdateWindow();
-            // part.PartActionWindow.displayDirty = true;
-            // IEnumerator<UIPartActionWindow> window = Object.FindObjectsOfType(typeof(UIPartActionWindow)).Cast<UIPartActionWindow>().GetEnumerator();
-            // while (window.MoveNext())
-            // {
-            //     if (window.Current == null) continue;
-            //     if (window.Current.part == part)
-            //     {
-            //         window.Current.displayDirty = true;
-            //     }
-            // }
-            // window.Dispose();
+            var PAW = part.PartActionWindow;
+            if (PAW == null) return;
+            foreach (var uiPartActionItem in PAW.ListItems)
+            {
+                if (uiPartActionItem is not UIPartActionResourceEditor) continue;
+                var resourceUI = uiPartActionItem as UIPartActionResourceEditor;
+                if (resourceUI.Resource != resource) continue;
+                resourceUI.resourceMax.text = KSPUtil.LocalizeNumber(resource.maxAmount, "F1");
+                resourceUI.resourceAmnt.text = KSPUtil.LocalizeNumber(resource.amount, "F1");
+                if (resourceUI.Window.NumericSliders)
+                {
+                    resourceUI.inputField.text = KSPUtil.LocalizeNumber(resource.amount, "#.0##");
+                }
+                else
+                {
+                    // Note: we set the value without triggering callbacks as that is what KSP does to round the slider to a nearest position, which we don't want.
+                    resourceUI.slider.SetValueWithoutNotify(Mathf.Lerp(resourceUI.slider.minValue, resourceUI.slider.maxValue, (float)(resource.amount / resource.maxAmount)));
+                }
+                if (!all) break;
+            }
         }
 
+        /// <summary>
+        /// Helper method to avoid having to specify the PartModule type.
+        /// </summary>
+        /// <typeparam name="T">The subclass Type of the PartModule.</typeparam>
+        /// <param name="partModule">The PartModule for the field.</param>
+        /// <param name="field">The field being updated.</param>
+        /// <param name="obj">The old value.</param>
+        public static void UpdateChooseOptionPAW<T>(this T _, BaseField field, object obj = null) where T : PartModule => UpdateChooseOptionPAW<T>(field, obj);
+
+        /// <summary>
+        /// Update a UI_ChooseOption PAW slider when the field value is changed.
+        /// KSP updates most sliders automatically, but not these apparently.
+        /// </summary>
+        /// <typeparam name="T">The type of PartModule.</typeparam>
+        /// <param name="field">The field to update. If field is null, then all UI_ChooseOption fields are updated if obj is a PartModule.</param>
+        /// <param name="obj">The value of the control.</param>
+        /// <param name="updateSymmetric">Update the symmetric parts too.</param>
+        public static void UpdateChooseOptionPAW<T>(BaseField field, object obj = null, bool updateSymmetric = true) where T : PartModule
+        {
+            if (field is null)
+            {
+                if (obj is not PartModule pm) return;
+                foreach (var f in pm.Fields)
+                {
+                    if ((HighLogic.LoadedSceneIsFlight ? f.uiControlFlight : f.uiControlEditor) is UI_ChooseOption)
+                        UpdateChooseOptionPAW<T>(f, null);
+                }
+                return;
+            }
+            if (field.host is not PartModule partModule) return; // Not a field of a PartModule
+            if ((HighLogic.LoadedSceneIsFlight ? field.uiControlFlight : field.uiControlEditor) is not UI_ChooseOption uiControl) return; // Wrong UI_Control type
+            if (uiControl.partActionItem is not UIPartActionChooseOption pawChooseOption) return; // Not shown
+            var value = (string)field.GetValue(partModule);
+            int newIndex = uiControl.options.IndexOf(value);
+            if (newIndex == -1)
+            {
+                Debug.LogWarning($"[BDArmory.GUIUtils]: Invalid value {value} for {field.guiName} ({field.name}) on {partModule.part}");
+                return;
+            }
+
+            // Debug.Log($"DEBUG Updating ChooseOptionPAW of {field.guiName} ({field.name}) on {partModule.part.persistentId} of type {typeof(T).Name} to {value}, index {pawChooseOption.slider.value}->{newIndex}");
+            bool changed = pawChooseOption.slider.value != newIndex;
+            pawChooseOption.slider.value = newIndex; // Set the value even if it hasn't changed to trigger the slider callback.
+
+            // When set externally (e.g., from symmetry or the AI GUI) UI_ChooseOption sets the field value (but not the slider) without triggering onFieldChanged!
+            // Thus we have to invoke it here in order for it to trigger the onFieldChanged handlers.
+            // Invoking it here may lead to an extra loop or two of this function, but shouldn't recurse further unless handlers on symmetric parts are behaving asymmetricallyn.
+            // It shouldn't trigger onFieldChanged more than once per part module.
+            if (changed && !updateSymmetric && uiControl.onFieldChanged != null) uiControl.onFieldChanged.Invoke(field, obj);
+            if (updateSymmetric) foreach (Part sym in partModule.part.symmetryCounterparts)
+            {
+                // Debug.Log($"DEBUG Updating symmetric part {sym.persistentId} of {partModule.part.persistentId}");
+                Type fieldHostType = field.host.GetType();
+                foreach (T pm in sym.GetComponents<T>())
+                {
+                    if (pm.GetType() != fieldHostType) continue; // Wrong PartModule.
+                    List<string> debugString = [];
+                    foreach (var f in pm.Fields) debugString.Add(f.name);
+                    UpdateChooseOptionPAW<T>(pm.Fields[field.name], obj, false); // We need to use the field on the symmetric PartModule, otherwise the wrong UI_Control is grabbed.
+                    break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Helper method to avoid having to specify the PartModule type.
+        /// </summary>
+        /// <typeparam name="T">The subclass Type of the PartModule.</typeparam>
+        /// <param name="partModule">The PartModule for the field.</param>
+        /// <param name="field">The field being updated.</param>
+        /// <param name="obj">The old value.</param>
+        public static void UpdateToggle<T>(this T _, BaseField field, object obj = null) where T : PartModule => UpdateToggle<T>(field, obj);
+
+        /// <summary>
+        /// Setting a UI_Toggle value externally (e.g., from symmetry or the AI GUI) doesn't trigger the onFieldChanged or onToggle handlers.
+        /// </summary>
+        /// <typeparam name="T"></typeparam>
+        /// <param name="field"></param>
+        /// <param name="partModule"></param>
+        /// <param name="updateSymmetric"></param>
+        public static void UpdateToggle<T>(BaseField field, object obj, bool updateSymmetric = true) where T : PartModule
+        {
+            if (field is null || field.host is not PartModule partModule) return;
+            if ((HighLogic.LoadedSceneIsFlight ? field.uiControlFlight : field.uiControlEditor) is not UI_Toggle uiControl) return;
+            if (uiControl.partActionItem is not UIPartActionToggle pawToggle) return;
+            var value = (bool)field.GetValue(partModule);
+            if (pawToggle.toggle.state != value)
+            {
+                // Debug.Log($"DEBUG Updating Toggle of {field.guiName} ({field.name}) on {partModule.part.persistentId} of type {typeof(T).Name}, {pawToggle.toggle.state}->{value}");
+                pawToggle.toggle.SetState(value);
+                pawToggle.toggle.onToggle.Invoke();
+                if (value) pawToggle.toggle.onToggleOn.Invoke();
+                else pawToggle.toggle.onToggleOff.Invoke();
+                if (!updateSymmetric && uiControl.onFieldChanged != null) uiControl.onFieldChanged.Invoke(field, obj);
+            }
+            if (updateSymmetric) foreach (Part sym in partModule.part.symmetryCounterparts)
+            {
+                Type fieldHostType = field.host.GetType();
+                foreach (T pm in sym.GetComponents<T>())
+                {
+                    if (pm.GetType() != fieldHostType) continue;
+                    UpdateToggle<T>(pm.Fields[field.name], obj, false);
+                    break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Add the default symmetry-propagating handler for other UI_ChooseOption fields.
+        /// 
+        /// Note: UI_ChooseOption only affects symmetry parts by default in the editor.
+        /// </summary>
+        /// <typeparam name="T"></typeparam>
+        /// <param name="partModule"></param>
+        public static void SetDefaultChooseOptionHandlers<T>(this T partModule) where T : PartModule
+        {
+            foreach (var field in partModule.Fields)
+            {
+                if ((HighLogic.LoadedSceneIsFlight ? field.uiControlFlight : field.uiControlEditor) is not UI_ChooseOption uiControl) continue;
+                // if (uiControl.onFieldChanged == null) Debug.Log($"DEBUG Setting onFieldChanged handler for UI_ChooseOption {field.guiName}");
+                if (uiControl.affectSymCounterparts switch
+                {
+                    UI_Scene.All => true,
+                    UI_Scene.Editor when HighLogic.LoadedSceneIsEditor => true,
+                    UI_Scene.Flight when HighLogic.LoadedSceneIsFlight => true,
+                    _ => false
+                })
+                    uiControl.onFieldChanged ??= DefaultChooseOptionHandler<T>;
+            }
+        }
+        static void DefaultChooseOptionHandler<T>(BaseField field, object obj) where T : PartModule
+        {
+            if (field is null || obj is null) return;
+            if (field.host is not PartModule pm) return;
+            // Debug.Log($"DEBUG Handling onFieldChanged for {field.guiName} on {field.host} ({pm.part.persistentId}) with obj: {obj}");
+            UpdateChooseOptionPAW<T>(field, obj);
+            if (pm is BDGenericAIBase && BDArmoryAIGUI.Instance != null && BDArmoryAIGUI.Instance.ActiveAI == pm)
+            {
+                BDArmoryAIGUI.Instance.SetChooseOptionSliders();
+            }
+        }
+        /// <summary>
+        /// Helper method to avoid having to specify the PartModule type.
+        /// </summary>
+        /// <typeparam name="T">The subclass Type of the PartModule.</typeparam>
+        /// <param name="partModule">The PartModule for the field.</param>
+        /// <param name="field">The field being updated.</param>
+        /// <param name="obj">The old value.</param>
+        public static void DefaultChooseOptionHandler<T>(this T _, BaseField field, object obj = null) where T : PartModule => DefaultChooseOptionHandler<T>(field, obj);
+
+        /// <summary>
+        /// Set any unhandled UI_Toggle to sync with symmetric PAWs.
+        /// Custom handlers should make sure to end by calling GUIUtils.UpdateToggle(field, obj);
+        /// 
+        /// Note: UI_Toggle only affects symmetry parts by default in the editor.
+        /// </summary>
+        /// <typeparam name="T"></typeparam>
+        /// <param name="partModule"></param>
+        public static void SetDefaultToggleHanders<T>(this T partModule) where T : PartModule
+        {
+            foreach (var field in partModule.Fields)
+            {
+                if ((HighLogic.LoadedSceneIsFlight ? field.uiControlFlight : field.uiControlEditor) is not UI_Toggle uiControl) continue;
+                // Debug.Log($"DEBUG Setting onFieldChanged handler for UI_Toggle {field.guiName}");
+                if (uiControl.affectSymCounterparts switch
+                {
+                    UI_Scene.All => true,
+                    UI_Scene.Editor when HighLogic.LoadedSceneIsEditor => true,
+                    UI_Scene.Flight when HighLogic.LoadedSceneIsFlight => true,
+                    _ => false
+                })
+                    uiControl.onFieldChanged ??= DefaultToggleHandler<T>;
+            }
+        }
+        /// <summary>
+        /// Handle a PartModule toggle being toggled.
+        /// </summary>
+        /// <typeparam name="T">The type of PartModule.</typeparam>
+        /// <param name="field">The field for the toggle.</param>
+        /// <param name="obj">The old value.</param>
+        static void DefaultToggleHandler<T>(BaseField field, object obj) where T : PartModule
+        {
+            if (field.host is not PartModule pm) return;
+            // Debug.Log($"DEBUG Handling onFieldChanged for {field.guiName} on {field.host} ({pm.part.persistentId}) with obj: {obj}");
+            UpdateToggle<T>(field, obj);
+        }
+        /// <summary>
+        /// Helper method to avoid having to specify the PartModule type.
+        /// </summary>
+        /// <typeparam name="T">The subclass Type of the PartModule.</typeparam>
+        /// <param name="partModule">The PartModule for the field.</param>
+        /// <param name="field">The field being updated.</param>
+        /// <param name="obj">The old value.</param>
+        public static void DefaultToggleHandler<T>(this T _, BaseField field, object obj = null) where T : PartModule => DefaultToggleHandler<T>(field, obj);
+        #endregion PAW       
 
         /// <summary>
         /// Disable zooming with the scroll wheel if the mouse is over a registered GUI window.
@@ -565,7 +785,7 @@ namespace BDArmory.Utils
         /// <param name="fieldName">An internal name for the field so it can be reference with, for example, GUI.FocusControl.</param>
         /// <param name="rect">If specified, then GUI.TextField is used with the specified Rect, otherwise a GUILayout is used.</param>
         /// <returns>The current text.</returns>
-        public static string TextField(string text, string placeholder, string fieldName = null, Rect rect = default)
+        public static string TextField(string text, string placeholder, string fieldName = null, in Rect rect = default)
         {
             bool isGUILayout = rect == default;
             if (fieldName != null) GUI.SetNextControlName(fieldName);
@@ -592,23 +812,25 @@ namespace BDArmory.Utils
         /// <param name="reducedPrecisionAtMin"></param>
         /// <param name="cache">A cache of tuples to avoid needlessly recalculating semi-log values. Can initially be null.</param>
         /// <returns></returns>
-        public static float HorizontalSemiLogSlider(Rect rect, float value, float minValue, float maxValue, float sigFig, bool withZero, bool reducedPrecisionAtMin, ref (float, float)[] cache)
+        public static float HorizontalSemiLogSlider(in Rect rect, float value, float minValue, float maxValue, float sigFig, bool withZero, bool reducedPrecisionAtMin, ref (float, float)[] cache)
         {
             if (cache == null || cache.Length != 4)
             {
+                float sliderMin = UI_FloatSemiLogRange.ToSliderValue(withZero ? 0 : minValue, minValue, sigFig, withZero, reducedPrecisionAtMin);
+                float sliderMax = UI_FloatSemiLogRange.ToSliderValue(maxValue, minValue, sigFig, withZero, reducedPrecisionAtMin);
                 cache = [
-                    (value, UI_FloatSemiLogRange.ToSliderValue(value, minValue, sigFig, withZero, reducedPrecisionAtMin)), // Current slider value
-                    (minValue, UI_FloatSemiLogRange.ToSliderValue(withZero ? 0 : minValue, minValue, sigFig, withZero, reducedPrecisionAtMin)), // Min slider value
-                    (maxValue, UI_FloatSemiLogRange.ToSliderValue(maxValue, minValue, sigFig, withZero, reducedPrecisionAtMin)), // Max slider value
-                    (sigFig, Mathf.Pow(10f, 1 - sigFig)) // Slider rounding
+                    (value, Mathf.Clamp(UI_FloatSemiLogRange.ToSliderValue(value, minValue, sigFig, withZero, reducedPrecisionAtMin), sliderMin, sliderMax)), // Current slider value
+                    (minValue, sliderMin), // Min slider value
+                    (maxValue, sliderMax), // Max slider value
+                    (sigFig, Mathf.Pow(10f, 1 - Mathf.CeilToInt(sigFig)) * Mathf.Max(10f * (sigFig % 1f), 1f)) // Slider rounding
                 ];
             }
             else
             {
-                if (value != cache[0].Item1) cache[0] = (value, UI_FloatSemiLogRange.ToSliderValue(value, minValue, sigFig, withZero, reducedPrecisionAtMin));
                 if (minValue != cache[1].Item1) cache[1] = (minValue, UI_FloatSemiLogRange.ToSliderValue(withZero ? 0 : minValue, minValue, sigFig, withZero, reducedPrecisionAtMin));
                 if (maxValue != cache[2].Item1) cache[2] = (maxValue, UI_FloatSemiLogRange.ToSliderValue(maxValue, minValue, sigFig, withZero, reducedPrecisionAtMin));
-                if (sigFig != cache[3].Item1) cache[3] = (sigFig, Mathf.Pow(10f, 1 - sigFig));
+                if (sigFig != cache[3].Item1) cache[3] = (sigFig, Mathf.Pow(10f, 1 - Mathf.CeilToInt(sigFig)) * Mathf.Max(10f * (sigFig % 1f), 1f));
+                if (value != cache[0].Item1) cache[0] = (value, Mathf.Clamp(UI_FloatSemiLogRange.ToSliderValue(value, minValue, sigFig, withZero, reducedPrecisionAtMin), cache[1].Item2, cache[2].Item2)); // Ensure slider value is within limits to avoid potential NaN.
             }
             float sliderValue = cache[0].Item2;
             float sliderRounding = cache[3].Item2;
@@ -632,7 +854,7 @@ namespace BDArmory.Utils
         /// <param name="reducedPrecisionAtMin"></param>
         /// <param name="cache">A cache of tuples to avoid needlessly recalculating log values. Can initially be null.</param>
         /// <returns></returns>
-        public static float HorizontalFloatLogSlider(Rect rect, float value, float minValue, float maxValue, int steps, ref (float, float)[] cache)
+        public static float HorizontalFloatLogSlider(in Rect rect, float value, float minValue, float maxValue, int steps, ref (float, float)[] cache)
         {
             if (cache == null || cache.Length != 3)
             {
@@ -668,7 +890,7 @@ namespace BDArmory.Utils
         /// <param name="sigFig"></param>
         /// <param name="cache">A cache of tuples to avoid needlessly recalculating power values. Can initially be null.</param>
         /// <returns></returns>
-        public static float HorizontalPowerSlider(Rect rect, float value, float minValue, float maxValue, float power, int sigFig, ref (float, float)[] cache)
+        public static float HorizontalPowerSlider(in Rect rect, float value, float minValue, float maxValue, float power, int sigFig, ref (float, float)[] cache)
         {
             if (cache == null || cache.Length != 3)
             {
